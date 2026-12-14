@@ -229,6 +229,7 @@ function scene(t,dt){
   if(prev&&steer){const dx=bs.x-prev.x,dy=bs.y-prev.y;if(Math.hypot(dx,dy)>.5){dir=dx>=0?1:-1;birdA=st==='dive'?Math.atan2(dy,dx*dir):cl(Math.atan2(dy,dx*dir),-1.2,.6)}}
   prev={x:bs.x,y:bs.y};
   const b=blurOf(bird.z);
+  if((air||st==='dive'||st==='emerge'||hopFrom)&&bird.h>.15){const sh=pr(bird.X,0,bird.z);soft(b*.8,()=>{x.fillStyle=`rgba(6,28,36,${Math.max(.12,.38-bird.h*.12)})`;x.beginPath();x.ellipse(sh.x,sh.y,s*.9,s*.2,0,0,7);x.fill()})}
   if(st==='splash'){const sp=pr(T.X,0,T.z);x.save();x.beginPath();x.rect(0,0,W,sp.y+1);x.clip();soft(b,()=>drawK(x,sp.x-dir*s*.2,sp.y-s*.9+stT/.38*s*2.6,s,dir,1.35,-.25,false,false,0));x.restore()}
   else soft(b,()=>drawK(x,bs.x,bs.y,s,dir,birdA,flap,st==='emerge',!flying,hr));
  }
@@ -238,20 +239,21 @@ function scene(t,dt){
 }
 function splash(n){const p=pr(T.X,0,T.z),s=p.s;for(let i=0;i<n;i++)parts.push({x:p.x+rnd(-s*.4,s*.4),y:p.y,y0:p.y,vx:rnd(-1,1)*s*6,vy:-rnd(.3,1)*s*22,g:s*55,r:rnd(.06,.16)*s,l:rnd(.5,1)});rings.push({X:T.X,z:T.z,r:.1,a:.9},{X:T.X,z:T.z,r:.02,a:.9})}
 
+function topH(){return Math.max(FR,1.5*ppm(pin.z)+FR*.3)}
 function drawPin(t){
  if(!pin){if(st==='set'){x.fillStyle=`rgba(255,255,255,${.1+.08*Math.sin(t*5)})`;x.fillRect(0,WY,W,H-WY)}return}
  const fz=pin.z,y1=sy(Math.max(ZN,fz-DOF)),y2=sy(Math.min(ZF,fz+DOF));x.fillStyle='rgba(255,211,77,.16)';x.fillRect(0,y2,W,y1-y2);x.strokeStyle='rgba(255,211,77,.8)';x.lineWidth=1.5;x.beginPath();x.moveTo(0,sy(fz));x.lineTo(W,sy(fz));x.stroke();
- const c=shot?'#fff':'#ffd34d',q=FR,k=q*.3,px=pin.sx,py=pin.sy;
+ const c=shot?'#fff':'#ffd34d',q=FR,k=q*.3,px=pin.sx,py=pin.sy,top=py-topH(),bot=py+q;
  x.strokeStyle=c;x.lineWidth=3;x.beginPath();
- [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a,b])=>{x.moveTo(px+a*q,py+b*q-b*k);x.lineTo(px+a*q,py+b*q);x.lineTo(px+a*q-a*k,py+b*q)});x.stroke();
+ [[-1,top,1],[1,top,1],[1,bot,-1],[-1,bot,-1]].forEach(([a,yy,b])=>{x.moveTo(px+a*q,yy+b*k);x.lineTo(px+a*q,yy);x.lineTo(px+a*q-a*k,yy)});x.stroke();
  x.fillStyle=c;x.beginPath();x.arc(px,py,3,0,7);x.fill();
  x.textBaseline='alphabetic';x.strokeStyle='rgba(10,30,36,.8)';
- x.font='800 11px "M PLUS Rounded 1c",sans-serif';x.textAlign='left';x.lineWidth=3;const lb=pin.z.toFixed(1)+'m';x.strokeText(lb,px-q,py-q-6);x.fillStyle=c;x.fillText(lb,px-q,py-q-6);
+ x.font='800 11px "M PLUS Rounded 1c",sans-serif';x.textAlign='left';x.lineWidth=3;const lb=pin.z.toFixed(1)+'m';x.strokeText(lb,px-q,top-6);x.fillStyle=c;x.fillText(lb,px-q,top-6);
 }
 
 function capture(sh){
  const cs=FR*2.2,c=document.createElement('canvas');c.width=c.height=240;const g=c.getContext('2d');
- const cy=sh.cy!=null?Math.max(sh.cy,pin.sy-cs*.9):pin.sy;g.drawImage(cv,(pin.sx-cs/2)*D,(cy-cs/2)*D,cs*D,cs*D,0,0,240,240);
+ const cy=sh.cy!=null?Math.max(sh.cy,pin.sy-topH()):pin.sy;g.drawImage(cv,(pin.sx-cs/2)*D,(cy-cs/2)*D,cs*D,cs*D,0,0,240,240);
  const v=g.createRadialGradient(120,120,70,120,120,170);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.35)');g.fillStyle=v;g.fillRect(0,0,240,240);
  sh.cv=c;
 }
@@ -260,7 +262,7 @@ function fire(){
  if(shot||!pin)return;
  let sx=bs.x,sy2=bs.y,z=bird.z,mo,mm;const ca=acts[ai];
  let cy=null;
- if(st==='wait'&&air&&ca&&(ca.k==='hover'||ca.k==='hoverdive')){if(hovMove){mo='飛び立ち';mm=1}else{mo='ホバリング';mm=2}cy=bs.y;sy2=pr(bird.X,0,bird.z).y}
+ if(st==='wait'&&air&&ca&&(ca.k==='hover'||ca.k==='hoverdive')){if(hovMove){mo='飛び立ち';mm=1}else{mo='ホバリング';mm=2}cy=bs.y}
  else if(st==='set'||st==='wait'){
   const k=acts[ai]&&acts[ai].k,why={preen:'毛繕い',poop:'フン',look:'よそ見',crouch:'溜め',hop:'移動',watch:'',ready:''}[k];
   shot={fm:0,mo:'',pts:0,title:'フェイントに釣られた!',sub:why?`今のは「${why}」でした。シャッターは飛び込んでから`:'シャッターは飛び込んでから'};
@@ -270,7 +272,7 @@ function fire(){
  else if(st==='splash'){const p=pr(T.X,0,T.z);sx=p.x;sy2=p.y;z=T.z;if(stT<.19){mo='水しぶき';mm=2.5}else{mo='しぶきだけ';mm=.3}}
  else if(st==='emerge'){if(stT<.35){mo='飛び出し';mm=3}else{mo='帰り道';mm=1}}
  else return;
- const inF=Math.abs(sx-pin.sx)<FR*1.05&&Math.abs(sy2-pin.sy)<FR*1.05,dz=Math.abs(z-pin.z);
+ const inF=Math.abs(sx-pin.sx)<FR*1.05&&sy2>pin.sy-topH()*1.05&&sy2<pin.sy+FR*1.05,dz=Math.abs(z-pin.z);
  const fm=!inF?0:dz<.35?3:dz<DOF?2:dz<1.4?1:0;
  const fl=['','ピント△','ピント○','ピント◎'][fm],pts=Math.round(100*fm*mm);
  const miss=!inF?'フレームの外…':'ピンぼけ…',why=!inF?'構図がずれていました':`ピントが ${(z-pin.z>0?'手前':'奥')}すぎ(${dz.toFixed(1)}mずれ)`;
