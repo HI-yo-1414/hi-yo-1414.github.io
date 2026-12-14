@@ -84,11 +84,11 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
       <li><b>水面をタップ</b>してピントを置く。<b>左右=構図</b>、<b>手前〜奥=ピント距離</b>(何度でも置き直せる)</li>
       <li>ピントが合っていない距離のものは<b>ぼけて見える</b>。黄色い帯がピントの合う範囲</li>
       <li>狙いの魚はよく<b>波紋</b>を出す。カワセミの<b>視線</b>と<b>首振り</b>も合図</li>
-      <li>毛繕い・フン・よそ見・止まり木の移動は<b>フェイント</b>かも</li>
-      <li>飛び込んだら<b>赤いシャッター</b>(飛び込み中は画面どこでもOK)。1回だけ。早押しは失敗。狙い目は <em>着水直前</em>・<em>水しぶき</em>・<em>飛び出し</em></li>
+      <li>毛繕い・フン・よそ見・止まり木の移動は<b>フェイント</b>かも。<b>ホバリング</b>は撮ればOK(×2)。そのまま飛び込むことも</li>
+      <li>飛び込んだら<b>赤いシャッター</b>(飛び込み中は画面どこでもOK)。押すとチャンスを1回使います(見送りはノーカウント)。早押しは失敗。狙い目は <em>着水直前</em>・<em>水しぶき</em>・<em>飛び出し</em></li>
     </ol>
     <button id="go">撮影開始</button>
-    <p class="by">by Hi-yo</p>
+    <p class="by">by Hi-yo ・ ver2</p>
   </div>
 </div>
 <div class="ov" id="end" hidden>
@@ -111,7 +111,7 @@ const FS=(()=>{try{const c=document.createElement('canvas');c.width=c.height=9;c
 let W,H,D,WY,HY,K,P,S0,FR,bg,now0=0,last=0;
 let st='idle',stT=0,round=0,score=0,pin=null,shot=null,pend=false,photos=[];
 let perches=[],cur=0,fin=0,fish=[],tgt=null,acts=[],ai=0,aT=0,T={X:0,z:10},parts=[],rings=[],drops=[];
-let dir=1,bird={X:0,h:0,z:10},bs={x:0,y:0},prev=null,birdA=0,flap=0,bob=0,hr=0,hopFrom=null,started=false;
+let dir=1,bird={X:0,h:0,z:10},bs={x:0,y:0},prev=null,birdA=0,flap=0,bob=0,hr=0,hopFrom=null,started=false,air=false,hovMove=false,diveFrom=null;
 
 const rnd=(a,b)=>a+Math.random()*(b-a),lerp=(a,b,t)=>a+(b-a)*t,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 const pickOne=a=>a[Math.floor(Math.random()*a.length)];
@@ -171,7 +171,7 @@ function drawK(g,X,Y,s,d,a,wing,fsh,feet,h){
 }
 
 function newRound(){
- round++;$('rd').textContent=`${round}/${ROUNDS}`;
+ round=photos.length+1;$('rd').textContent=`${round}/${ROUNDS}`;
  const bins=[[.12,.32],[.4,.6],[.68,.88]].sort(()=>Math.random()-.5),zs=[rnd(6.8,8.3),rnd(8.8,10.3),rnd(10.8,12.5)].sort(()=>Math.random()-.5);
  perches=bins.map((b,i)=>{const z=zs[i],sx=W*rnd(b[0],b[1]);return{z,X:(sx-W/2)/ppm(z),h:rnd(1.2,1.8)}});
  fin=Math.floor(Math.random()*3);const hop=Math.random()<.55;cur=hop?pickOne([0,1,2].filter(i=>i!==fin)):fin;
@@ -182,21 +182,25 @@ function newRound(){
  for(let i=0;i<2;i++){const z=rnd(6,14.5),h=W/2/ppm(z)*.85;fish.push({bx:rnd(-h,h),z})}
  fish.forEach(f=>Object.assign(f,{ph:rnd(0,6),sp:rnd(.25,.45),amp:rnd(.15,.4),rip:rnd(.5,3),X:f.bx}));
  tgt=fish[0];
- // behaviour script
- acts=[];const pool=['preen','poop','look','crouch'];let lastF='';
+ acts=genActs(hop);
+ ai=0;aT=0;started=false;
+ pin=null;shot=null;pend=false;parts=[];rings=[];drops=[];st='set';stT=0;sitBird();updF();
+ tip('水面をタップしてピントを置こう');
+}
+function genActs(hop){
+ const acts=[],pool=['preen','poop','look','crouch','hover'];let lastF='';
  const nF=2+Math.floor(Math.random()*3),decoy=fish[1];
  const gazeA=()=>hop&&!acts.some(a=>a.k==='hop')?decoy:tgt;
  const hopAt=hop?Math.floor(Math.random()*nF):-1;
  for(let i=0;i<nF;i++){
   acts.push({k:'watch',d:rnd(.6,1.4),f:gazeA()});
   if(i===hopAt){acts.push({k:'hop',d:.9});continue}
-  let k;do k=pickOne(pool);while(k===lastF);lastF=k;
+  let k;do k=pickOne(pool);while(k===lastF||(k==='hover'&&hop&&!acts.some(a=>a.k==='hop')));lastF=k;
+  if(k==='hover'){const H=rnd(1.2,2);acts.push({k,H,d:.7+H+.8,f:tgt});continue}
   acts.push({k,d:k==='preen'?rnd(1.6,2.6):k==='poop'?1.1:k==='look'?rnd(1,1.6):1.25,f:k==='look'?pickOne(fish.slice(1)):gazeA()});
  }
- acts.push({k:'watch',d:rnd(1,1.6),f:tgt},{k:'ready',d:1.35,f:tgt});
- ai=0;aT=0;started=false;
- pin=null;shot=null;pend=false;parts=[];rings=[];drops=[];st='set';stT=0;sitBird();updF();
- tip('水面をタップしてピントを置こう');
+ acts.push({k:'watch',d:rnd(1,1.6),f:tgt},Math.random()<.45?{k:'hoverdive',H:rnd(1.2,2.2),d:99,f:tgt}:{k:'ready',d:1.35,f:tgt});
+ return acts;
 }
 function sitBird(){const p=P0();bird={X:p.X,h:p.h+.05,z:p.z};prev=null;hr=0}
 function updF(){$('fd').textContent=pin?pin.z.toFixed(1)+'m':'--';$('sh').classList.toggle('off',!pin)}
@@ -221,8 +225,8 @@ function scene(t,dt){
  for(const d of drops){const p=pr(d.X,d.h,d.z);soft(blurOf(d.z),()=>{x.fillStyle='#fbfbf4';x.beginPath();x.ellipse(p.x,p.y,p.s*.09,p.s*.14,0,0,7);x.fill()})}
  if(perches.length){
   const p=pr(bird.X,bird.h,bird.z),s=p.s;bs={x:p.x,y:p.y-(st==='splash'?0:s*.7)+bob};
-  const flying=st==='dive'||st==='emerge'||hopFrom;
-  if(prev&&flying){const dx=bs.x-prev.x,dy=bs.y-prev.y;if(Math.hypot(dx,dy)>.5){dir=dx>=0?1:-1;birdA=st==='dive'?Math.atan2(dy,dx*dir):cl(Math.atan2(dy,dx*dir),-1.2,.6)}}
+  const flying=st==='dive'||st==='emerge'||hopFrom||air,steer=st==='dive'||st==='emerge'||hopFrom||hovMove;
+  if(prev&&steer){const dx=bs.x-prev.x,dy=bs.y-prev.y;if(Math.hypot(dx,dy)>.5){dir=dx>=0?1:-1;birdA=st==='dive'?Math.atan2(dy,dx*dir):cl(Math.atan2(dy,dx*dir),-1.2,.6)}}
   prev={x:bs.x,y:bs.y};
   const b=blurOf(bird.z);
   if(st==='splash'){const sp=pr(T.X,0,T.z);x.save();x.beginPath();x.rect(0,0,W,sp.y+1);x.clip();soft(b,()=>drawK(x,sp.x-dir*s*.2,sp.y-s*.9+stT/.38*s*2.6,s,dir,1.35,-.25,false,false,0));x.restore()}
@@ -247,41 +251,51 @@ function drawPin(t){
 
 function capture(sh){
  const cs=FR*2.2,c=document.createElement('canvas');c.width=c.height=240;const g=c.getContext('2d');
- g.drawImage(cv,(pin.sx-cs/2)*D,(pin.sy-cs/2)*D,cs*D,cs*D,0,0,240,240);
+ const cy=sh.cy!=null?Math.max(sh.cy,pin.sy-cs*.9):pin.sy;g.drawImage(cv,(pin.sx-cs/2)*D,(cy-cs/2)*D,cs*D,cs*D,0,0,240,240);
  const v=g.createRadialGradient(120,120,70,120,120,170);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.35)');g.fillStyle=v;g.fillRect(0,0,240,240);
  sh.cv=c;
 }
 
 function fire(){
  if(shot||!pin)return;
- if(st==='set'||st==='wait'){
+ let sx=bs.x,sy2=bs.y,z=bird.z,mo,mm;const ca=acts[ai];
+ let cy=null;
+ if(st==='wait'&&air&&ca&&(ca.k==='hover'||ca.k==='hoverdive')){if(hovMove){mo='飛び立ち';mm=1}else{mo='ホバリング';mm=2}cy=bs.y;sy2=pr(bird.X,0,bird.z).y}
+ else if(st==='set'||st==='wait'){
   const k=acts[ai]&&acts[ai].k,why={preen:'毛繕い',poop:'フン',look:'よそ見',crouch:'溜め',hop:'移動',watch:'',ready:''}[k];
   shot={fm:0,mo:'',pts:0,title:'フェイントに釣られた!',sub:why?`今のは「${why}」でした。シャッターは飛び込んでから`:'シャッターは飛び込んでから'};
   pend=true;st='result';stT=0;hopFrom=null;sitBird();birdA=-.5;bob=0;setTimeout(showToast,60);return;
  }
- let sx=bs.x,sy2=bs.y,z=bird.z,mo,mm;
- if(st==='dive'){if(stT/.6>.65){mo='着水直前';mm=2}else{mo='ダイブ';mm=1}}
+ else if(st==='dive'){if(stT/(diveFrom?.45:.6)>.65){mo='着水直前';mm=2}else{mo='ダイブ';mm=1}}
  else if(st==='splash'){const p=pr(T.X,0,T.z);sx=p.x;sy2=p.y;z=T.z;if(stT<.19){mo='水しぶき';mm=2.5}else{mo='しぶきだけ';mm=.3}}
- else{if(stT<.35){mo='飛び出し';mm=3}else{mo='帰り道';mm=1}}
+ else if(st==='emerge'){if(stT<.35){mo='飛び出し';mm=3}else{mo='帰り道';mm=1}}
+ else return;
  const inF=Math.abs(sx-pin.sx)<FR*1.05&&Math.abs(sy2-pin.sy)<FR*1.05,dz=Math.abs(z-pin.z);
  const fm=!inF?0:dz<.35?3:dz<DOF?2:dz<1.4?1:0;
  const fl=['','ピント△','ピント○','ピント◎'][fm],pts=Math.round(100*fm*mm);
  const miss=!inF?'フレームの外…':'ピンぼけ…',why=!inF?'構図がずれていました':`ピントが ${(z-pin.z>0?'手前':'奥')}すぎ(${dz.toFixed(1)}mずれ)`;
- shot={fm,mo,pts,title:fm?`${mo}・${fl}`:miss,sub:fm?`+${pts}点(ずれ ${dz.toFixed(1)}m)`:why};
+ shot={fm,mo,pts,cy,title:fm?`${mo}・${fl}`:miss,sub:fm?`+${pts}点(ずれ ${dz.toFixed(1)}m)`:why};
  score+=pts;$('sc').textContent=score;pend=true;
 }
 
 function gaze(f,mix){const fp=pr(f.X,0,f.z);dir=fp.x>=bs.x?1:-1;const ga=cl(Math.atan2(fp.y-bs.y,(fp.x-bs.x)*dir),-.6,1.2);return{ga,base:lerp(-.5,ga,mix)}}
 function step(t,dt){
- stT+=dt;bob=0;hr=0;flap=0;
+ stT+=dt;bob=0;hr=0;flap=0;air=false;hovMove=false;
  if(st==='set'){sitBird();birdA=gaze(tgt,.45).base;if(perches[cur]!==perches[fin])birdA=gaze(fish[1],.45).base}
  if(st==='wait'){
   aT+=dt;let a=acts[ai];
-  if(aT>=a.d&&a.k!=='ready'){aT-=a.d;if(a.k==='hop'){cur=fin;hopFrom=null;sitBird()}ai++;a=acts[ai];if(a.k==='poop')a.dropped=false}
+  if(aT>=a.d&&a.k!=='ready'&&a.k!=='hoverdive'){aT-=a.d;if(a.k==='hop'){cur=fin;hopFrom=null;sitBird()}if(a.k==='hover'){sitBird();if(shot){st='result';stT=0;birdA=-.5;showToast();return}}ai++;a=acts[ai];if(a.k==='poop')a.dropped=false}
   const s=pr(0,0,P0().z).s,u=aT/a.d;
   if(a.k==='hop'){
    if(!hopFrom){hopFrom={...bird};prev=null}
    const p=perches[fin],e=u<.5?2*u*u:1-2*(1-u)*(1-u);bird={X:lerp(hopFrom.X,p.X,e),z:lerp(hopFrom.z,p.z,e),h:lerp(hopFrom.h,p.h+.05,e)+Math.sin(Math.PI*u)*.6};flap=Math.sin(t*38)*.9-.3;
+  }else if(a.k==='hover'||a.k==='hoverdive'){
+   if(!a.hp){a.from={...bird};a.hp={X:tgt.X+rnd(-.3,.3),z:cl(tgt.z+rnd(-.4,.4),5.5,16),h:rnd(.8,1.2)};prev=null}
+   air=true;const H=a.H,io=u=>u<.5?2*u*u:1-2*(1-u)*(1-u);flap=Math.sin(t*60)*1.1-.2;
+   if(aT<.7){const u=aT/.7,e=io(u);hovMove=true;bird={X:lerp(a.from.X,a.hp.X,e),z:lerp(a.from.z,a.hp.z,e),h:lerp(a.from.h,a.hp.h,e)+Math.sin(Math.PI*u)*.4}}
+   else if(aT<.7+H){const fp=pr(tgt.X,0,tgt.z);dir=fp.x>=bs.x?1:-1;bird={X:a.hp.X,z:a.hp.z,h:a.hp.h+Math.sin(t*9)*.03};birdA=-.95;hr=1.25}
+   else if(a.k==='hoverdive'){air=false;st='dive';stT=0;T={X:tgt.X,z:tgt.z};diveFrom={...bird};prev=null;tip('今だ!シャッター!',1500)}
+   else{const u=Math.min(1,(aT-.7-H)/.8),e=io(u),p=P0();hovMove=true;bird={X:lerp(a.hp.X,p.X,e),z:lerp(a.hp.z,p.z,e),h:lerp(a.hp.h,p.h+.05,e)+Math.sin(Math.PI*u)*.4}}
   }else{
    sitBird();
    if(a.k==='watch'){const g=gaze(a.f,.45);birdA=g.base;if(Math.sin(t*2.3)>.75)bob=Math.sin(t*22)*s*.07}
@@ -295,12 +309,13 @@ function step(t,dt){
     if(rd&&u>=.98){st='dive';stT=0;T={X:tgt.X,z:tgt.z};prev=null;tip('今だ!シャッター!',1500)}}
   }
  }
- if(st==='dive'){const p=P0(),u=Math.min(1,stT/.6),e=u*u;bird={X:lerp(p.X,T.X,Math.pow(u,1.2)),z:lerp(p.z,T.z,Math.pow(u,1.2)),h:(p.h+.05)*(1-e)+Math.sin(Math.PI*u)*.15};flap=-.25;
-  if(u>=1){st='splash';stT=0;splash(34)}}
+ if(st==='dive'){const p=P0(),D0=diveFrom||{X:p.X,z:p.z,h:p.h+.05},DT=diveFrom?.45:.6,u=Math.min(1,stT/DT),e=u*u;bird={X:lerp(D0.X,T.X,Math.pow(u,1.2)),z:lerp(D0.z,T.z,Math.pow(u,1.2)),h:D0.h*(1-e)+(diveFrom?0:Math.sin(Math.PI*u)*.15)};flap=-.25;
+  if(u>=1){st='splash';stT=0;splash(34);diveFrom=null}}
  else if(st==='splash'){if(stT>=.38){st='emerge';stT=0;splash(22);bird={X:T.X,h:0,z:T.z};prev=null}}
  else if(st==='emerge'){const p=P0(),TT=1.1,u=1-Math.pow(1-Math.min(1,stT/TT),2);bird={X:lerp(T.X,p.X,u),z:lerp(T.z,p.z,u),h:(p.h+.05)*u+Math.sin(Math.PI*u)*.7};flap=Math.sin(t*38)*.9-.3;
-  if(stT>=TT){if(!shot)shot={fm:0,mo:'',pts:0,title:'シャッターを切れず',sub:'飛び込んだらすぐシャッター!'};st='result';stT=0;sitBird();birdA=-.5;showToast()}}
- else if(st==='result'){sitBird();birdA=-.5;if(stT>2.4&&!$('toast').hidden){$('toast').hidden=true;round>=ROUNDS?finish():newRound()}}
+  if(stT>=TT){if(!shot){st='skip';stT=0;sitBird();birdA=-.5;tip('見送り:チャンスは減りません',1800)}else{st='result';stT=0;sitBird();birdA=-.5;showToast()}}}
+ else if(st==='skip'){sitBird();birdA=-.5;if(stT>1.6){acts=genActs(false);ai=0;aT=0;st='wait';stT=0}}
+ else if(st==='result'){sitBird();birdA=-.5;if(stT>2.4&&!$('toast').hidden){$('toast').hidden=true;photos.length>=ROUNDS?finish():newRound()}}
 }
 function showToast(){
  const g=$('tc').getContext('2d');g.clearRect(0,0,240,240);
