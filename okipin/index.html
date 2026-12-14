@@ -85,10 +85,10 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
       <li>ピントが合っていない距離のものは<b>ぼけて見える</b>。黄色い帯がピントの合う範囲</li>
       <li>狙いの魚はよく<b>波紋</b>を出す。カワセミの<b>視線</b>と<b>首振り</b>も合図</li>
       <li>毛繕い・フン・よそ見・止まり木の移動は<b>フェイント</b>かも</li>
-      <li>飛び込んだら<b>赤いシャッター</b>(飛び込み中は画面どこでもOK)。1回だけ。早押しは失敗。狙い目は <em>着水直前</em>・<em>水しぶき</em>・<em>飛び出し</em></li>
+      <li>飛び込んだら<b>赤いシャッター</b>(飛び込み中は画面どこでもOK)。押すとチャンスを1回使います(見送りはノーカウント)。早押しは失敗。狙い目は <em>着水直前</em>・<em>水しぶき</em>・<em>飛び出し</em></li>
     </ol>
     <button id="go">撮影開始</button>
-    <p class="by">by Hi-yo</p>
+    <p class="by">by Hi-yo ・ ver2</p>
   </div>
 </div>
 <div class="ov" id="end" hidden>
@@ -171,7 +171,7 @@ function drawK(g,X,Y,s,d,a,wing,fsh,feet,h){
 }
 
 function newRound(){
- round++;$('rd').textContent=`${round}/${ROUNDS}`;
+ round=photos.length+1;$('rd').textContent=`${round}/${ROUNDS}`;
  const bins=[[.12,.32],[.4,.6],[.68,.88]].sort(()=>Math.random()-.5),zs=[rnd(6.8,8.3),rnd(8.8,10.3),rnd(10.8,12.5)].sort(()=>Math.random()-.5);
  perches=bins.map((b,i)=>{const z=zs[i],sx=W*rnd(b[0],b[1]);return{z,X:(sx-W/2)/ppm(z),h:rnd(1.2,1.8)}});
  fin=Math.floor(Math.random()*3);const hop=Math.random()<.55;cur=hop?pickOne([0,1,2].filter(i=>i!==fin)):fin;
@@ -299,8 +299,9 @@ function step(t,dt){
   if(u>=1){st='splash';stT=0;splash(34)}}
  else if(st==='splash'){if(stT>=.38){st='emerge';stT=0;splash(22);bird={X:T.X,h:0,z:T.z};prev=null}}
  else if(st==='emerge'){const p=P0(),TT=1.1,u=1-Math.pow(1-Math.min(1,stT/TT),2);bird={X:lerp(T.X,p.X,u),z:lerp(T.z,p.z,u),h:(p.h+.05)*u+Math.sin(Math.PI*u)*.7};flap=Math.sin(t*38)*.9-.3;
-  if(stT>=TT){if(!shot)shot={fm:0,mo:'',pts:0,title:'シャッターを切れず',sub:'飛び込んだらすぐシャッター!'};st='result';stT=0;sitBird();birdA=-.5;showToast()}}
- else if(st==='result'){sitBird();birdA=-.5;if(stT>2.4&&!$('toast').hidden){$('toast').hidden=true;round>=ROUNDS?finish():newRound()}}
+  if(stT>=TT){if(!shot){st='skip';stT=0;sitBird();birdA=-.5;tip('見送り:チャンスは減りません',1800)}else{st='result';stT=0;sitBird();birdA=-.5;showToast()}}}
+ else if(st==='skip'){sitBird();birdA=-.5;if(stT>1.6)newRound()}
+ else if(st==='result'){sitBird();birdA=-.5;if(stT>2.4&&!$('toast').hidden){$('toast').hidden=true;photos.length>=ROUNDS?finish():newRound()}}
 }
 function showToast(){
  const g=$('tc').getContext('2d');g.clearRect(0,0,240,240);
