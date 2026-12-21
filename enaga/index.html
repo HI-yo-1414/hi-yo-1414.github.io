@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>エナガ団子</title>
+<meta name="claude:search" content="冬の枝にエナガを1羽ずつ並べて「エナガ団子」を作るワンタップゲーム。左右に飛ぶエナガをタップで落とし、列の端にぴったり寄せるほど高得点。列の内側に落とすと満員、離れすぎると飛んで行ってしまう。冬枯れの林を背景に、白い顔に黒い眉、ピンクの脇、長い尾のエナガが並ぶ。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#2b2426;--bark:#6b4a33;--pink:#c9788b;--cream:#fffaf3;--sky:#dcebf2}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;gap:6px;padding:calc(env(safe-area-inset-top) + 12px) 12px 10px;pointer-events:none}
+.pill{background:rgba(255,250,243,.92);border-radius:999px;padding:6px 13px;font-weight:800;font-size:16px;box-shadow:0 2px 0 rgba(0,0,0,.1);white-space:nowrap}
+.pill small{font-weight:500;font-size:12px;margin-right:5px;opacity:.7}
+#lv{letter-spacing:2px;color:var(--pink)}
+</style>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="pill"><small>団子</small><span id="cnt">0</span>羽</div>
+  <div class="pill"><small>スコア</small><span id="sc">0</span></div>
+  <div class="pill" id="lv" aria-label="残り">●●●</div>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(43,36,38,.42)}
+.ov[hidden]{display:none}
+.card{background:var(--cream);border-radius:22px;padding:24px 20px 20px;width:min(420px,100%);max-height:calc(100% - 16px);overflow:auto;text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.18)}
+h1{font-size:40px;line-height:1.05;margin:0 0 8px;font-weight:800;color:var(--bark)}
+h2{font-size:20px;margin:0}
+.rules{text-align:left;background:#fff;border-radius:14px;padding:12px 14px 12px 32px;margin:12px 0 0;font-size:15px}
+.rules li{margin:3px 0}
+.big{font-size:56px;font-weight:800;line-height:1.05;color:var(--bark)}
+.best{font-size:14px;opacity:.7}
+button{font:inherit;font-weight:800;font-size:19px;border:0;border-radius:999px;background:var(--pink);color:#fff;padding:14px 34px;margin-top:16px;min-height:52px;box-shadow:0 4px 0 #9c5163;cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #9c5163}
+button:focus-visible,a:focus-visible{outline:3px solid var(--bark);outline-offset:3px}
+.acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.acts button{margin-top:0}
+#xs{display:inline-flex;align-items:center;min-height:52px;padding:14px 24px;border-radius:999px;background:#0f1419;color:#fff;font-weight:800;font-size:18px;text-decoration:none;box-shadow:0 4px 0 #000}
+.stamp{display:block;margin-top:14px;padding:10px 14px;border-radius:14px;background:#06c755;color:#fff;text-decoration:none;line-height:1.35;box-shadow:0 3px 0 #04913e}
+.stamp b{display:block;font-size:16px}
+.stamp span{font-size:13px}
+.by{margin:10px 0 0;font-size:13px;opacity:.6}
+#pic{display:block;width:100%;border-radius:12px;margin-top:12px;background:#dcebf2}
+</style>
+<div class="ov" id="start">
+  <div class="card">
+    <h1>エナガ団子</h1>
+    <p>寒い冬の夜、エナガは枝の上でぎゅっと並んで眠ります。</p>
+    <ol class="rules">
+      <li>飛んでいるエナガを<b>タップ</b>で枝に降ろす</li>
+      <li>列の<b>端にぴったり</b>寄せると「ぎゅっ!」でボーナス</li>
+      <li>列の内側は<b>満員</b>、離れすぎると<b>飛んで行っちゃう</b>。3回で終了</li>
+    </ol>
+    <button id="go">はじめる</button>
+    <p class="by">by Hi-yo</p>
+  </div>
+</div>
+<div class="ov" id="end" hidden>
+  <div class="card">
+    <h2>エナガ団子</h2>
+    <div class="big"><span id="fn">0</span>羽</div>
+    <div>スコア <b id="fs">0</b></div>
+    <div class="best" id="fb"></div>
+    <canvas id="pic" width="600" height="300"></canvas>
+    <div class="acts"><a id="xs" href="#" target="_blank" rel="noopener">Xでシェア</a><button id="again">もう一度</button></div>
+    <a class="stamp" href="https://store.line.me/stickershop/author/3483073/ja" target="_blank" rel="noopener"><b>本物の野鳥写真はこちら</b><span>Hi-yoのLINEスタンプ「身近な野鳥シリーズ」</span></a>
+  </div>
+</div>
+
+<script>
+{
+const cv=document.getElementById('c'),x=cv.getContext('2d'),$=id=>document.getElementById(id);
+let W,H,D,U,BY,bg,last=0,t0=0;
+let st='title',birds=[],fly=null,drop=null,pops=[],feathers=[],lives=3,score=0,combo=0,scale=1,tScale=1,wait=0,shake=0,best=0;
+const rnd=(a,b)=>a+Math.random()*(b-a),lerp=(a,b,t)=>a+(b-a)*t,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+try{best=+localStorage.getItem('enaga-dango-best')||0}catch(e){}
+
+function size(){
+ D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;
+ U=Math.min(W*.2,H*.11);BY=H*.6;
+ bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;const g=bg.getContext('2d');g.scale(D,D);paintBg(g);
+}
+function tree(g,x0,y0,len,ang,w,dep){
+ if(dep<=0||len<4)return;const x1=x0+Math.cos(ang)*len,y1=y0+Math.sin(ang)*len;
+ g.lineWidth=w;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();
+ tree(g,x1,y1,len*rnd(.68,.8),ang-rnd(.25,.55),w*.68,dep-1);tree(g,x1,y1,len*rnd(.68,.8),ang+rnd(.25,.55),w*.68,dep-1);
+}
+function paintBg(g){
+ let gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#bcd8e8');gr.addColorStop(.55,'#e6eef0');gr.addColorStop(1,'#efe6d8');g.fillStyle=gr;g.fillRect(0,0,W,H);
+ const sg=g.createRadialGradient(W*.78,H*.2,0,W*.78,H*.2,H*.35);sg.addColorStop(0,'rgba(255,240,205,.9)');sg.addColorStop(1,'rgba(255,240,205,0)');g.fillStyle=sg;g.fillRect(0,0,W,H);
+ g.fillStyle='#c9d3cf';g.beginPath();g.moveTo(0,H);for(let i=0;i<=W;i+=8)g.lineTo(i,H*.72-Math.sin(i*.01)*H*.04-Math.sin(i*.033)*H*.015);g.lineTo(W,H);g.fill();
+ g.lineCap='round';
+ for(let i=0;i<6;i++){const tx=rnd(-20,W+20),ty=H*rnd(.74,.82);g.strokeStyle=`rgba(120,110,105,${rnd(.12,.22)})`;tree(g,tx,ty,H*rnd(.07,.11),-Math.PI/2+rnd(-.1,.1),rnd(3,6),7)}
+ g.fillStyle='#d8d0c2';g.beginPath();g.moveTo(0,H);for(let i=0;i<=W;i+=8)g.lineTo(i,H*.86-Math.sin(i*.017+2)*H*.02);g.lineTo(W,H);g.fill();
+ // foreground side trunks
+}
+
+// world: bird width = 1. screen x = W/2 + wx*U*scale
+const sx=wx=>W/2+wx*U*scale;
+const L=()=>birds.length?Math.min(...birds.map(b=>b.x))-.5:0;
+const R=()=>birds.length?Math.max(...birds.map(b=>b.x))+.5:0;
+const halfView=()=>(W/2)/(U*scale)-.55;
+
+function branchY(px){const s=(px-W/2)/W;return BY+s*s*H*.05}
+function drawBranch(){
+ x.lineCap='round';x.strokeStyle='#6b4a33';x.lineWidth=U*.16*Math.max(.6,scale);
+ x.beginPath();x.moveTo(-20,branchY(-20)+6);for(let i=0;i<=W+20;i+=10)x.lineTo(i,branchY(i)+U*.06*scale);x.stroke();
+ x.strokeStyle='rgba(255,255,255,.18)';x.lineWidth=2;x.beginPath();for(let i=0;i<=W;i+=10)x.lineTo(i,branchY(i)+U*.02*scale);x.stroke();
+ x.strokeStyle='#6b4a33';x.lineWidth=U*.05;
+ [[.08,-1],[.3,1],[.62,-1],[.9,1]].forEach(([f,d])=>{const px=W*f,py=branchY(px)+U*.06*scale;x.beginPath();x.moveTo(px,py);x.quadraticCurveTo(px+d*U*.4,py+U*.5,px+d*U*.7,py+U*.75);x.stroke()});
+ x.fillStyle='#a7b88a';[[.18],[.47],[.76]].forEach(([f])=>{const px=W*f,py=branchY(px)+U*.06*scale;x.beginPath();x.ellipse(px,py-U*.02,U*.09,U*.05,0,0,7);x.fill()});
+}
+
+// front-facing エナガ. (X,Y)=feet point on branch, u=bird width in px
+function enaga(g,X,Y,u,o){
+ o=o||{};const sq=o.sq||0,flap=o.flap,blink=o.blink,tilt=o.tilt||0,pink=o.pink||'#d39aa8';
+ g.save();g.translate(X,Y);g.rotate(tilt);g.scale(1+sq*.12,1-sq*.12);
+ const cy=-u*.45;
+ // tail
+ const tl=u*(o.tail||1.5),sw=Math.sin((o.t||0)*2+(o.ph||0))*u*.03;
+ g.fillStyle='#f4f1ee';g.beginPath();g.moveTo(-u*.13,cy+u*.28);g.lineTo(u*.13,cy+u*.28);g.quadraticCurveTo(u*.1+sw,cy+u*.3+tl*.8,sw,cy+u*.3+tl);g.quadraticCurveTo(-u*.1+sw,cy+u*.3+tl*.8,-u*.13,cy+u*.28);g.fill();
+ g.fillStyle='#231f20';g.beginPath();g.moveTo(-u*.085,cy+u*.28);g.lineTo(u*.085,cy+u*.28);g.quadraticCurveTo(u*.06+sw,cy+u*.3+tl*.8,sw,cy+u*.3+tl*.97);g.quadraticCurveTo(-u*.06+sw,cy+u*.3+tl*.8,-u*.085,cy+u*.28);g.fill();
+ // wings
+ const wing=(s)=>{g.save();g.translate(s*u*.4,cy+u*.04);g.rotate(flap!=null?s*(-.15-flap*.9):s*.12);
+  g.fillStyle='#2f2a2c';g.beginPath();g.ellipse(s*(flap!=null?u*.36:0),0,flap!=null?u*.42:u*.15,flap!=null?u*.15:u*.3,0,0,7);g.fill();
+  g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=u*.025;g.beginPath();g.ellipse(s*(flap!=null?u*.36:0),0,flap!=null?u*.36:u*.1,flap!=null?u*.1:u*.25,0,s>0?-.3:Math.PI+.3,s>0?1.2:Math.PI-1.2,s<0);g.stroke();g.restore()};
+ wing(-1);wing(1);
+ // feet
+ if(flap==null){g.strokeStyle='#3a2f2a';g.lineWidth=u*.035;g.beginPath();g.moveTo(-u*.1,-u*.05);g.lineTo(-u*.12,0);g.moveTo(u*.1,-u*.05);g.lineTo(u*.12,0);g.stroke()}
+ // body
+ const bgd=g.createRadialGradient(-u*.12,cy-u*.15,u*.05,0,cy,u*.55);bgd.addColorStop(0,'#ffffff');bgd.addColorStop(.75,'#f1ecec');bgd.addColorStop(1,'#ddd3d5');
+ g.fillStyle=bgd;g.beginPath();g.ellipse(0,cy,u*.56,u*.46,0,0,7);g.fill();
+ g.fillStyle=pink;g.globalAlpha=.7;[-1,1].forEach(s=>{g.beginPath();g.ellipse(s*u*.36,cy+u*.24,u*.15,u*.15,s*.5,0,7);g.fill()});g.globalAlpha=1;
+ g.fillStyle='rgba(205,160,170,.35)';g.beginPath();g.ellipse(0,cy+u*.3,u*.25,u*.1,0,0,7);g.fill();
+ // black brow stripes (エナガの太い眉)
+ g.strokeStyle='#231f20';g.lineCap='round';g.lineWidth=u*.1;
+ [-1,1].forEach(s=>{g.beginPath();g.moveTo(s*u*.09,cy-u*.27);g.quadraticCurveTo(s*u*.32,cy-u*.32,s*u*.5,cy-u*.1);g.stroke()});
+ // eyes with yellow eyelid
+ [-1,1].forEach(s=>{const ex=s*u*.16,ey=cy-u*.17;
+  if(blink){g.strokeStyle='#231f20';g.lineWidth=u*.03;g.beginPath();g.moveTo(ex-u*.04,ey);g.lineTo(ex+u*.04,ey);g.stroke()}
+  else{g.fillStyle='#f0c24b';g.beginPath();g.arc(ex,ey,u*.06,0,7);g.fill();g.fillStyle='#231f20';g.beginPath();g.arc(ex,ey,u*.042,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(ex+u*.012,ey-u*.014,u*.012,0,7);g.fill()}});
+ // beak
+ g.fillStyle='#231f20';g.beginPath();g.moveTo(-u*.035,cy-u*.09);g.lineTo(u*.035,cy-u*.09);g.lineTo(0,cy-u*.04);g.fill();
+ g.restore();
+}
+
+function newFly(){
+ const hv=halfView(),d=Math.random()<.5?1:-1;
+ fly={x:-d*(hv+.8),d,ph:rnd(0,6),pink:pickPink(),tail:rnd(1.35,1.65)};
+}
+const pickPink=()=>['#c98a99','#c27f90','#cf95a3','#bd7a8b'][Math.floor(Math.random()*4)];
+function speed(){const hv=halfView();return (hv*2)/Math.max(.95,2.3-birds.length*.07)}
+
+function tap(){
+ if(st!=='play'||!fly||drop)return;
+ drop={x:fly.x,y0:0,t:0,b:fly};fly=null;
+}
+function land(){
+ const b=drop.b,wx=drop.x;drop=null;
+ if(!birds.length){birds.push({x:wx,pink:b.pink,tail:b.tail,ph:b.ph,sq:1,bl:rnd(1,4)});score+=1;combo=0;pop(wx,'とまった!','#6b4a33');after();return}
+ const l=L(),r=R();
+ if(wx>l+.15&&wx<r-.15){miss(wx,'満員!');return}
+ const dl=Math.abs(wx-(l-.5)),dr=Math.abs(wx-(r+.5)),side=dl<dr?-1:1,d=Math.min(dl,dr),snug=side<0?l-.5:r+.5;
+ if(d>.62){miss(wx,'離れすぎ…');return}
+ const perfect=d<=.16;
+ birds.push({x:snug,from:wx,mv:0,pink:b.pink,tail:b.tail,ph:b.ph,sq:1,bl:rnd(1,4)});
+ birds.forEach(o=>{if(Math.abs(o.x-snug)<1.6)o.sq=Math.max(o.sq,.7)});
+ if(perfect){combo++;score+=1+combo;pop(snug,combo>1?`ぎゅっ! ×${combo}`:'ぎゅっ!','#c9788b')}else{combo=0;score+=1;pop(snug,'OK','#6b4a33')}
+ after();
+}
+function miss(wx,txt){
+ combo=0;lives--;shake=.25;pop(wx,txt,'#7a7f86');
+ feathers.push({x:wx,y:0,vx:rnd(-1,1)*2,vy:-3.5,t:0});
+ renderLives();if(lives<=0){st='over';setTimeout(finish,900)}else after();
+}
+function after(){$('cnt').textContent=birds.length;$('sc').textContent=score;tScale=cl((W*.86)/((R()-L()+2.4)*U),.38,1);wait=.4}
+function pop(wx,s,c){pops.push({x:wx,t:0,s,c})}
+function renderLives(){$('lv').textContent='●'.repeat(Math.max(0,lives))+'○'.repeat(3-Math.max(0,lives))}
+
+function frame(n){
+ const dt=Math.min((n-last)/1000,.05);last=n;const t=(n-t0)/1000;
+ scale=lerp(scale,tScale,Math.min(1,dt*4));
+ if(st==='play'){
+  if(!fly&&!drop){wait-=dt;if(wait<=0)newFly()}
+  if(fly){const hv=halfView();fly.x+=fly.d*speed()*dt;if(fly.x>hv+.9&&fly.d>0||fly.x<-hv-.9&&fly.d<0)fly.d*=-1}
+  if(drop){drop.t+=dt;if(drop.t>=.3)land()}
+ }
+ birds.forEach(b=>{b.sq=Math.max(0,b.sq-dt*3);if(b.from!=null){b.mv+=dt*6;if(b.mv>=1)b.from=null}b.bl-=dt;if(b.bl<-.12)b.bl=rnd(2,5)});
+ // draw
+ x.setTransform(D,0,0,D,0,0);x.drawImage(bg,0,0,W,H);
+ let ox=0;if(shake>0){shake-=dt;ox=Math.sin(t*80)*4}
+ x.save();x.translate(ox,0);
+ drawBranch();
+ const u=U*scale;
+ [...birds].sort((a,b)=>Math.abs(b.x)-Math.abs(a.x)).forEach(b=>{const bx=b.from!=null?lerp(b.from,b.x,1-Math.pow(1-b.mv,3)):b.x,px=sx(bx);
+  enaga(x,px,branchY(px),u,{sq:Math.sin(b.sq*Math.PI)*.8,blink:b.bl<0,pink:b.pink,tail:b.tail,t,ph:b.ph,tilt:Math.sin(t*1.3+b.ph)*.03})});
+ const flyY=BY-U*2.3;
+ if(fly){const px=sx(fly.x);x.strokeStyle='rgba(43,36,38,.18)';x.setLineDash([4,6]);x.lineWidth=2;x.beginPath();x.moveTo(px,flyY+u*.2);x.lineTo(px,branchY(px)-u*.9);x.stroke();x.setLineDash([]);
+  enaga(x,px,flyY+Math.sin(t*9+fly.ph)*4,u,{flap:Math.sin(t*28)*.5+.5,pink:fly.pink,tail:fly.tail,t,ph:fly.ph,tilt:fly.d*.12})}
+ if(drop){const k=Math.min(1,drop.t/.3),px=sx(drop.x),py=lerp(flyY,branchY(px),k*k);enaga(x,px,py,u,{flap:k<.8?Math.sin(t*28)*.5+.5:null,pink:drop.b.pink,tail:drop.b.tail,t,ph:drop.b.ph})}
+ feathers=feathers.filter(f=>(f.t+=dt)<1.4);feathers.forEach(f=>{f.vy+=6*dt;const px=sx(f.x+f.vx*f.t*.3),py=BY-U*.6+(f.vy*f.t)*U*.25;enaga(x,px,py-f.t*U*1.2,u,{flap:Math.sin(t*30)*.5+.5,t,tail:1.5})});
+ x.textAlign='center';
+ pops=pops.filter(p=>(p.t+=dt)<1);pops.forEach(p=>{const px=sx(p.x),py=BY-U*1.4-p.t*40;x.globalAlpha=1-p.t;x.font=`800 ${Math.round(U*.34)}px "M PLUS Rounded 1c",sans-serif`;x.lineWidth=5;x.strokeStyle='#fff';x.strokeText(p.s,px,py);x.fillStyle=p.c;x.fillText(p.s,px,py);x.globalAlpha=1});
+ x.restore();
+ requestAnimationFrame(frame);
+}
+
+function start(){birds=[];fly=null;drop=null;pops=[];feathers=[];lives=3;score=0;combo=0;scale=tScale=1;wait=.5;st='play';renderLives();after();$('start').hidden=true;$('end').hidden=true}
+function finish(){
+ const n=birds.length,nb=score>best;if(nb){best=score;try{localStorage.setItem('enaga-dango-best',best)}catch(e){}}
+ $('fn').textContent=n;$('fs').textContent=score;$('fb').textContent=nb?'ベスト更新!':`ベスト ${best}`;
+ // souvenir picture of the dango
+ const p=$('pic'),g=p.getContext('2d');g.fillStyle='#dcebf2';g.fillRect(0,0,600,300);
+ const gr=g.createLinearGradient(0,0,0,300);gr.addColorStop(0,'#c9e0ec');gr.addColorStop(1,'#efe6d8');g.fillStyle=gr;g.fillRect(0,0,600,300);
+ g.strokeStyle='#6b4a33';g.lineCap='round';g.lineWidth=12;g.beginPath();g.moveTo(-10,190);g.quadraticCurveTo(300,205,610,190);g.stroke();
+ if(n){const l=Math.min(...birds.map(b=>b.x)),r=Math.max(...birds.map(b=>b.x)),u=Math.min(90,540/(r-l+1));
+  [...birds].sort((a,b)=>Math.abs(b.x)-Math.abs(a.x)).forEach(b=>{const px=300+(b.x-(l+r)/2)*u;enaga(g,px,186+Math.pow((px-300)/600,2)*30,u,{pink:b.pink,tail:b.tail})})}
+ g.fillStyle='rgba(43,36,38,.55)';g.font='800 22px "M PLUS Rounded 1c",sans-serif';g.textAlign='right';g.fillText(`エナガ団子 ${n}羽`,586,286);
+ const url=/github\.io$/.test(location.hostname)?location.href.split('#')[0]:'https://hi-yo-1414.github.io/enaga/';
+ const txt=`エナガ団子、${n}羽並べました!(スコア${score})\n#エナガ団子ゲーム`;
+ $('xs').href='https://x.com/intent/tweet?text='+encodeURIComponent(txt)+'&url='+encodeURIComponent(url);
+ $('end').hidden=false;
+}
+
+cv.addEventListener('pointerdown',e=>{e.preventDefault();tap()});
+document.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();tap()}});
+$('go').addEventListener('click',start);$('again').addEventListener('click',start);
+addEventListener('resize',()=>{size();after()});
+size();
+// title backdrop
+birds=[-1,0,1].map((v,i)=>({x:v,pink:pickPink(),tail:1.5,ph:i*2,sq:0,bl:rnd(1,4)}));tScale=scale=1;
+last=t0=performance.now();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
