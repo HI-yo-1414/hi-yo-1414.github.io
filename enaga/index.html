@@ -94,14 +94,34 @@ function tree(g,x0,y0,len,ang,w,dep){
  g.lineWidth=w;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();
  tree(g,x1,y1,len*rnd(.68,.8),ang-rnd(.25,.55),w*.68,dep-1);tree(g,x1,y1,len*rnd(.68,.8),ang+rnd(.25,.55),w*.68,dep-1);
 }
+function blobs(g,x0,y0,r,col,n,seed,flat=.7){g.fillStyle=col;for(let i=0;i<n;i++){const a=hrand(seed+i)*Math.PI*2,d=hrand(seed+i+99)*r,rr=r*(.25+.25*hrand(seed+i+7));
+ g.beginPath();for(let k=0;k<12;k++){const t=k/12*Math.PI*2,q=rr*(k%2?.88:1);g.lineTo(x0+Math.cos(a)*d+Math.cos(t)*q,y0+Math.sin(a)*d*flat+Math.sin(t)*q*flat)}g.closePath();g.fill()}}
+function bare(g,x0,y0,len,ang,w,dep,seed){ // winter tree branch, painted look
+ if(dep<=0||len<3)return;const x1=x0+Math.cos(ang)*len,y1=y0+Math.sin(ang)*len;
+ g.lineWidth=w;g.beginPath();g.moveTo(x0,y0);g.quadraticCurveTo((x0+x1)/2+Math.sin(seed)*len*.08,(y0+y1)/2,x1,y1);g.stroke();
+ const sp=.32+hrand(seed)*.25;bare(g,x1,y1,len*(.7+hrand(seed+1)*.12),ang-sp,w*.66,dep-1,seed*1.7+3);bare(g,x1,y1,len*(.66+hrand(seed+2)*.12),ang+sp*.9,w*.66,dep-1,seed*2.3+5);
+ if(dep<3){g.lineWidth=w*.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x1+Math.cos(ang-.9)*len*.3,y1+Math.sin(ang-.9)*len*.3);g.stroke()}}
 function paintBg(g){
- let gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#bcd8e8');gr.addColorStop(.55,'#e6eef0');gr.addColorStop(1,'#efe6d8');g.fillStyle=gr;g.fillRect(0,0,W,H);
- const sg=g.createRadialGradient(W*.78,H*.2,0,W*.78,H*.2,H*.35);sg.addColorStop(0,'rgba(255,240,205,.9)');sg.addColorStop(1,'rgba(255,240,205,0)');g.fillStyle=sg;g.fillRect(0,0,W,H);
- g.fillStyle='#c9d3cf';g.beginPath();g.moveTo(0,H);for(let i=0;i<=W;i+=8)g.lineTo(i,H*.72-Math.sin(i*.01)*H*.04-Math.sin(i*.033)*H*.015);g.lineTo(W,H);g.fill();
- g.lineCap='round';
- for(let i=0;i<6;i++){const tx=rnd(-20,W+20),ty=H*rnd(.74,.82);g.strokeStyle=`rgba(120,110,105,${rnd(.12,.22)})`;tree(g,tx,ty,H*rnd(.07,.11),-Math.PI/2+rnd(-.1,.1),rnd(3,6),7)}
- g.fillStyle='#d8d0c2';g.beginPath();g.moveTo(0,H);for(let i=0;i<=W;i+=8)g.lineTo(i,H*.86-Math.sin(i*.017+2)*H*.02);g.lineTo(W,H);g.fill();
- // foreground side trunks
+ // deep winter sky
+ let gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#2e78c8');gr.addColorStop(.55,'#5d9fdc');gr.addColorStop(1,'#a9d0ee');g.fillStyle=gr;g.fillRect(0,0,W,H);
+ // painted clouds: round puffs, white tops, blue-grey bellies
+ const puff=(cx,cy,r,col,n,seed)=>{g.fillStyle=col;for(let i=0;i<n;i++){const a=hrand(seed+i)*Math.PI*2,d=hrand(seed+i+50)*r;g.beginPath();g.arc(cx+Math.cos(a)*d*1.3,cy+Math.sin(a)*d*.35,r*(.28+.22*hrand(seed+i+9)),0,7);g.fill()}};
+ [[.1,.13,.11],[.62,.06,.08],[.05,.78,.07],[.55,.8,.06]].forEach(([fx,fy,fr],i)=>{const cx=W*fx,cy=H*fy,r=H*fr;
+  puff(cx,cy+r*.12,r,'#b9cde6',16,40+i*20);puff(cx,cy,r*.9,'#f4f7fb',16,40+i*20);puff(cx-r*.2,cy-r*.12,r*.5,'#ffffff',8,70+i*20)});
+ // far bare trees (soft, out of focus)
+ const far=document.createElement('canvas');far.width=W*D;far.height=H*D;const f=far.getContext('2d');f.scale(D,D);f.lineCap='round';
+ f.strokeStyle='rgba(92,92,112,.55)';for(let i=0;i<7;i++){const tx=W*(i/6)+(hrand(i)-.5)*W*.15;bare(f,tx,H*.98,H*(.13+hrand(i+3)*.05),-Math.PI/2+(hrand(i+8)-.5)*.3,W*.018,7,i*7+1)}
+ // big blurred branches crossing the sky
+ f.strokeStyle='rgba(84,74,72,.8)';bare(f,-W*.05,H*.32,W*.34,-.35,W*.03,6,11);bare(f,W*.9,H*.12,W*.2,-2.6,W*.022,6,23);
+ g.save();g.filter='blur('+Math.max(1.5,H*.004)+'px)';g.drawImage(far,0,0,W,H);g.restore();
+ // distant winter woods: soft rows of bare crowns
+ const wd=document.createElement('canvas');wd.width=W*D;wd.height=H*D;const w=wd.getContext('2d');w.scale(D,D);
+ [['#9aa0b4',.8,.055],['#878ca2',.86,.06],['#79788a',.92,.065]].forEach(([col,y,r],j)=>{w.fillStyle=col;
+  for(let i=0;i<=40;i++){const px=W*i/40,rr=H*r*(.7+.5*hrand(i+j*50));w.beginPath();w.arc(px,H*y+hrand(i+j*9)*H*.02,rr,0,7);w.fill()}w.fillRect(0,H*y,W,H)});
+ w.fillStyle='#a69b93';w.fillRect(0,H*.97,W,H*.05);
+ g.save();g.filter='blur('+Math.max(1,H*.003)+'px)';g.drawImage(wd,0,0,W,H);g.restore();
+ // haze
+ const hz=g.createLinearGradient(0,H*.6,0,H);hz.addColorStop(0,'rgba(200,220,240,0)');hz.addColorStop(1,'rgba(200,220,240,.35)');g.fillStyle=hz;g.fillRect(0,H*.6,W,H*.4);
 }
 
 // world: bird width = 1. screen x = W/2 + wx*U*scale
