@@ -86,7 +86,7 @@ try{best=+localStorage.getItem('enaga-dango-best')||0}catch(e){}
 
 function size(){
  D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;
- U=Math.min(W*.2,H*.11);BY=H*.6;
+ U=Math.min(W*.2,H*.11)/BK;BY=H*.6;
  bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;const g=bg.getContext('2d');g.scale(D,D);paintBg(g);
 }
 function tree(g,x0,y0,len,ang,w,dep){
@@ -105,6 +105,7 @@ function paintBg(g){
 }
 
 // world: bird width = 1. screen x = W/2 + wx*U*scale
+const BK=1.18; // bird drawn larger than the 1-unit spacing so neighbours sit snug
 const sx=wx=>W/2+wx*U*scale;
 const L=()=>birds.length?Math.min(...birds.map(b=>b.x))-.5:0;
 const R=()=>birds.length?Math.max(...birds.map(b=>b.x))+.5:0;
@@ -294,7 +295,7 @@ function enagaFront(g,X,Y,u,o){
 }
 
 function enaga(g,X,Y,u,o){
- o=o||{};
+ o=o||{};u*=BK;
  if(o.flap!=null){enagaSide(g,X,Y,u*.8,{fly:1,flap:o.flap*2-1,tailA:.1,dir:-(o.dir||1),tilt:-.06,noZ:1});return}
  const sq=o.sq||0;g.save();g.translate(X,Y);g.scale(1+sq*.14,1-sq*.14);
  enagaFront(g,0,0,u*1.05,{blink:o.blink,doze:o.doze||0,puff:o.puff||0,stretch:o.stretch||0,hr:(o.look||0)*.3,tilt:(o.tilt||0)*.6,noZ:1});
@@ -355,14 +356,14 @@ function frame(n){
  [...birds].sort((a,b)=>Math.abs(b.x)-Math.abs(a.x)).forEach(b=>{const bx=b.from!=null?lerp(b.from,b.x,1-Math.pow(1-b.mv,3)):b.x,px=sx(bx);
   const a=b.act,p=a?a.t/a.d:0,env=a?Math.min(1,p/.18,(1-p)/.18):0,str=a&&a.k==='stretch'?Math.sin(Math.PI*p):0,dz=a&&a.k==='doze'?env:0,lk=a&&a.k==='look'?a.dir*env*(p<.5?1:-1):0;
   enaga(x,px,branchY(px),u,{sq:Math.sin(b.sq*Math.PI)*.8,blink:b.bl<0,pink:b.pink,tail:b.tail,t,ph:b.ph,tilt:Math.sin(t*1.1+b.ph)*.06+dz*(.08+Math.sin(t*1.6+b.ph)*.07),puff:Math.max(0,Math.sin(t*.7+b.ph*1.7))**8+dz*.6,stretch:str,doze:dz,look:lk});
-  if(dz>.6){x.save();x.globalAlpha=dz;x.fillStyle='#7d8aa0';x.font=`800 ${Math.round(u*.22)}px "M PLUS Rounded 1c",sans-serif`;x.textAlign='left';for(let i=0;i<3;i++){const q=((t*.6+b.ph+i/3)%1);x.globalAlpha=dz*(1-q);x.font=`800 ${Math.round(u*(.14+q*.12))}px "M PLUS Rounded 1c",sans-serif`;x.fillText('z',px+u*(.3+q*.25),branchY(px)-u*(1.05+q*.45))}x.restore()}});
- const flyY=BY-U*2.3;
- if(fly){const px=sx(fly.x);x.strokeStyle='rgba(43,36,38,.18)';x.setLineDash([4,6]);x.lineWidth=2;x.beginPath();x.moveTo(px,flyY+u*.2);x.lineTo(px,branchY(px)-u*.9);x.stroke();x.setLineDash([]);
+  if(dz>.6){x.save();x.globalAlpha=dz;x.fillStyle='#7d8aa0';x.font=`800 ${Math.round(u*.22)}px "M PLUS Rounded 1c",sans-serif`;x.textAlign='left';for(let i=0;i<3;i++){const q=((t*.6+b.ph+i/3)%1);x.globalAlpha=dz*(1-q);x.font=`800 ${Math.round(u*(.14+q*.12))}px "M PLUS Rounded 1c",sans-serif`;x.fillText('z',px+u*BK*(.3+q*.25),branchY(px)-u*BK*(1.05+q*.45))}x.restore()}});
+ const flyY=BY-U*BK*2.3;
+ if(fly){const px=sx(fly.x);x.strokeStyle='rgba(43,36,38,.18)';x.setLineDash([4,6]);x.lineWidth=2;x.beginPath();x.moveTo(px,flyY+u*.2);x.lineTo(px,branchY(px)-u*BK*1.1);x.stroke();x.setLineDash([]);
   enaga(x,px,flyY+Math.sin(t*9+fly.ph)*4,u,{flap:Math.sin(t*28)*.5+.5,pink:fly.pink,tail:fly.tail,t,ph:fly.ph,tilt:fly.d*.12,dir:fly.d})}
  if(drop){const k=Math.min(1,drop.t/.3),px=sx(drop.x),py=lerp(flyY,branchY(px),k*k);enaga(x,px,py,u,{flap:k<.8?Math.sin(t*28)*.5+.5:null,pink:drop.b.pink,tail:drop.b.tail,t,ph:drop.b.ph,dir:drop.b.d||1})}
  feathers=feathers.filter(f=>(f.t+=dt)<1.4);feathers.forEach(f=>{f.vy+=6*dt;const px=sx(f.x+f.vx*f.t*.3),py=BY-U*.6+(f.vy*f.t)*U*.25;enaga(x,px,py-f.t*U*1.2,u,{flap:Math.sin(t*30)*.5+.5,t,tail:1.5,dir:f.vx<0?-1:1})});
  x.textAlign='center';
- pops=pops.filter(p=>(p.t+=dt)<1);pops.forEach(p=>{const px=sx(p.x),py=BY-U*1.4-p.t*40;x.globalAlpha=1-p.t;x.font=`800 ${Math.round(U*.34)}px "M PLUS Rounded 1c",sans-serif`;x.lineWidth=5;x.strokeStyle='#fff';x.strokeText(p.s,px,py);x.fillStyle=p.c;x.fillText(p.s,px,py);x.globalAlpha=1});
+ pops=pops.filter(p=>(p.t+=dt)<1);pops.forEach(p=>{const px=sx(p.x),py=BY-U*BK*1.4-p.t*40;x.globalAlpha=1-p.t;x.font=`800 ${Math.round(U*.34)}px "M PLUS Rounded 1c",sans-serif`;x.lineWidth=5;x.strokeStyle='#fff';x.strokeText(p.s,px,py);x.fillStyle=p.c;x.fillText(p.s,px,py);x.globalAlpha=1});
  x.restore();
  requestAnimationFrame(frame);
 }
