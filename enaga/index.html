@@ -80,7 +80,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--bark);outline-offse
 {
 const cv=document.getElementById('c'),x=cv.getContext('2d'),$=id=>document.getElementById(id);
 let W,H,D,U,BY,bg,last=0,t0=0;
-let st='title',birds=[],fly=null,drop=null,pops=[],feathers=[],lives=3,score=0,combo=0,scale=1,tScale=1,wait=0,shake=0,best=0;
+let tier=1,upA=0,st='title',birds=[],fly=null,drop=null,pops=[],feathers=[],lives=3,score=0,combo=0,scale=1,tScale=1,wait=0,shake=0,best=0;
 const rnd=(a,b)=>a+Math.random()*(b-a),lerp=(a,b,t)=>a+(b-a)*t,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 try{best=+localStorage.getItem('enaga-dango-best')||0}catch(e){}
 
@@ -107,8 +107,12 @@ function paintBg(g){
 // world: bird width = 1. screen x = W/2 + wx*U*scale
 const BK=1.18; // bird drawn larger than the 1-unit spacing so neighbours sit snug
 const sx=wx=>W/2+wx*U*scale;
-const L=()=>birds.length?Math.min(...birds.map(b=>b.x))-.5:0;
-const R=()=>birds.length?Math.max(...birds.map(b=>b.x))+.5:0;
+const row=(tr=tier)=>birds.filter(b=>(b.tier||1)===tr);
+const L=(tr)=>{const a=row(tr);return a.length?Math.min(...a.map(b=>b.x))-.5:0};
+const R=(tr)=>{const a=row(tr);return a.length?Math.max(...a.map(b=>b.x))+.5:0};
+const UP=2.5; // upper branch height above the lower one, in bird units
+const upperY=px=>branchY(px)-UP*U*BK*scale-(1-upA)*H*.35;
+const rowY=(px,tr)=>tr===2?upperY(px):branchY(px);
 const halfView=()=>(W/2)/(U*scale)-.55;
 
 function branchY(px){const s=(px-W/2)/W;return BY+s*s*H*.05}
@@ -123,6 +127,12 @@ function drawBranch(){
  x.fillStyle='#a7b88a';[[.18],[.47],[.76]].forEach(([f])=>{const px=W*f,py=branchY(px)+U*.06*scale;x.beginPath();x.ellipse(px,py-U*.02,U*.09,U*.05,0,0,7);x.fill()});
 }
 
+function drawUpper(u){
+ x.save();x.globalAlpha=Math.min(1,upA*1.3);x.lineCap='round';x.strokeStyle='#6b4a33';x.lineWidth=U*.16*Math.max(.6,scale);
+ x.beginPath();for(let i=-20;i<=W+20;i+=10)x.lineTo(i,upperY(i)+u*.06);x.stroke();
+ x.strokeStyle='rgba(255,255,255,.18)';x.lineWidth=2;x.beginPath();for(let i=0;i<=W;i+=10)x.lineTo(i,upperY(i)+u*.02);x.stroke();
+ x.strokeStyle='#6b4a33';x.lineWidth=U*.04;[[.15,-1],[.5,1],[.85,-1]].forEach(([f,d])=>{const px=W*f,py=upperY(px)+u*.06;x.beginPath();x.moveTo(px,py);x.quadraticCurveTo(px+d*u*.8,py-u*.9,px+d*u*1.4,py-u*1.5);x.stroke()});
+ x.restore()}
 // エナガ (hand-painted anime style). (X,Y)=feet point on branch, u=bird width in px
 /* ===== エナガ model (hand-painted anime style, drawn from scratch) ===== */
 const EN={line:'#2a2224',cream:'#f4eddd',creamSh:'#e5d6c4',creamSh2:'#d9c4b2',pink:'#ecc9b4',pinkSh:'#d9a993',black:'#2a2526',blackHi:'#463e3f',wing:'#4e4544',wingHi:'#6d625f',tert:'#a6958d',tertSh:'#8b7b74',tertEdge:'#efe5d6',leg:'#363034',ring:'#d69a45',iris:'#3b2417',hatch:'rgba(150,115,95,.45)'};
@@ -315,14 +325,14 @@ function tap(){
 }
 function land(){
  const b=drop.b,wx=drop.x;drop=null;
- if(!birds.length){birds.push({x:wx,pink:b.pink,tail:b.tail,ph:b.ph,sq:1,bl:rnd(1,4)});score+=1;combo=0;pop(wx,'とまった!','#6b4a33');after();return}
+ if(!row().length){birds.push({x:wx,tier,pink:b.pink,tail:b.tail,ph:b.ph,sq:1,bl:rnd(1,4)});score+=1;combo=0;pop(wx,'とまった!','#6b4a33');after();return}
  const l=L(),r=R();
  if(wx>l+.15&&wx<r-.15){miss(wx,'満員!');return}
  const dl=Math.abs(wx-(l-.5)),dr=Math.abs(wx-(r+.5)),side=dl<dr?-1:1,d=Math.min(dl,dr),snug=side<0?l-.5:r+.5;
  if(d>.62){miss(wx,'離れすぎ…');return}
  const perfect=d<=.16;
- birds.push({x:snug,from:wx,mv:0,pink:b.pink,tail:b.tail,ph:b.ph,sq:1,bl:rnd(1,4)});
- birds.forEach(o=>{if(Math.abs(o.x-snug)<1.6)o.sq=Math.max(o.sq,.7)});
+ birds.push({x:snug,tier,from:wx,mv:0,pink:b.pink,tail:b.tail,ph:b.ph,sq:1,bl:rnd(1,4)});
+ row().forEach(o=>{if(Math.abs(o.x-snug)<1.6)o.sq=Math.max(o.sq,.7)});
  if(perfect){combo++;score+=1+combo;pop(snug,combo>1?`ぎゅっ! ×${combo}`:'ぎゅっ!','#c9788b')}else{combo=0;score+=1;pop(snug,'OK','#6b4a33')}
  after();
 }
@@ -331,13 +341,19 @@ function miss(wx,txt){
  feathers.push({x:wx,y:0,vx:rnd(-1,1)*2,vy:-3.5,t:0});
  renderLives();if(lives<=0){st='over';setTimeout(finish,900)}else after();
 }
-function after(){$('cnt').textContent=birds.length;$('sc').textContent=score;tScale=cl((W*.86)/((R()-L()+2.4)*U),.38,1);wait=.4}
+function after(){$('cnt').textContent=birds.length;$('sc').textContent=score;wait=.4;
+ const need=tr=>(W*.86)/((R(tr)-L(tr)+2.4)*U);
+ // lower branch is as wide as the screen can show -> pull back further and open the upper branch
+ if(tier===1&&row(1).length>=2&&need(1)<=.4){tier=2;wait=1.3;pops.push({x:0,t:-.3,s:'上の枝へ!',c:'#3f7a3a',up:1})}
+ if(tier===1)tScale=cl(need(1),.38,1);
+ else tScale=cl(Math.min(need(1),row(2).length?need(2):1,(BY-H*.1)/((UP+2.6)*U*BK)),.24,.38);
+}
 function pop(wx,s,c){pops.push({x:wx,t:0,s,c})}
 function renderLives(){$('lv').textContent='●'.repeat(Math.max(0,lives))+'○'.repeat(3-Math.max(0,lives))}
 
 function frame(n){
  const dt=Math.min((n-last)/1000,.05);last=n;const t=(n-t0)/1000;
- scale=lerp(scale,tScale,Math.min(1,dt*4));
+ scale=lerp(scale,tScale,Math.min(1,dt*4));upA=lerp(upA,tier===2?1:0,Math.min(1,dt*2.5));
  if(st==='play'){
   if(!fly&&!drop){wait-=dt;if(wait<=0)newFly()}
   if(fly){const hv=halfView();fly.x+=fly.d*speed()*dt;if(fly.x>hv+.9&&fly.d>0||fly.x<-hv-.9&&fly.d<0)fly.d*=-1}
@@ -353,31 +369,37 @@ function frame(n){
  x.save();x.translate(ox,0);
  drawBranch();
  const u=U*scale;
- [...birds].sort((a,b)=>Math.abs(b.x)-Math.abs(a.x)).forEach(b=>{const bx=b.from!=null?lerp(b.from,b.x,1-Math.pow(1-b.mv,3)):b.x,px=sx(bx);
-  const a=b.act,p=a?a.t/a.d:0,env=a?Math.min(1,p/.18,(1-p)/.18):0,str=a&&a.k==='stretch'?Math.sin(Math.PI*p):0,dz=a&&a.k==='doze'?env:0,lk=a&&a.k==='look'?a.dir*env*(p<.5?1:-1):0;
-  enaga(x,px,branchY(px),u,{sq:Math.sin(b.sq*Math.PI)*.8,blink:b.bl<0,pink:b.pink,tail:b.tail,t,ph:b.ph,tilt:Math.sin(t*1.1+b.ph)*.06+dz*(.08+Math.sin(t*1.6+b.ph)*.07),puff:Math.max(0,Math.sin(t*.7+b.ph*1.7))**8+dz*.6,stretch:str,doze:dz,look:lk});
-  if(dz>.6){x.save();x.globalAlpha=dz;x.fillStyle='#7d8aa0';x.font=`800 ${Math.round(u*.22)}px "M PLUS Rounded 1c",sans-serif`;x.textAlign='left';for(let i=0;i<3;i++){const q=((t*.6+b.ph+i/3)%1);x.globalAlpha=dz*(1-q);x.font=`800 ${Math.round(u*(.14+q*.12))}px "M PLUS Rounded 1c",sans-serif`;x.fillText('z',px+u*BK*(.3+q*.25),branchY(px)-u*BK*(1.05+q*.45))}x.restore()}});
- const flyY=BY-U*BK*2.3;
- if(fly){const px=sx(fly.x);x.strokeStyle='rgba(43,36,38,.18)';x.setLineDash([4,6]);x.lineWidth=2;x.beginPath();x.moveTo(px,flyY+u*.2);x.lineTo(px,branchY(px)-u*BK*1.1);x.stroke();x.setLineDash([]);
+ const drawRow=tr=>{[...row(tr)].sort((a,b)=>Math.abs(b.x)-Math.abs(a.x)).forEach(b=>{const bx=b.from!=null?lerp(b.from,b.x,1-Math.pow(1-b.mv,3)):b.x,px=sx(bx);
+  const a=b.act,p=a?a.t/a.d:0,env=a?Math.min(1,p/.18,(1-p)/.18):0,str=a&&a.k==='stretch'?Math.sin(Math.PI*p):0,dz=a&&a.k==='doze'?env:0,lk=a&&a.k==='look'?a.dir*env*(p<.5?1:-1):0,by=rowY(px,tr);
+  enaga(x,px,by,u,{sq:Math.sin(b.sq*Math.PI)*.8,blink:b.bl<0,pink:b.pink,tail:b.tail,t,ph:b.ph,tilt:Math.sin(t*1.1+b.ph)*.06+dz*(.08+Math.sin(t*1.6+b.ph)*.07),puff:Math.max(0,Math.sin(t*.7+b.ph*1.7))**8+dz*.6,stretch:str,doze:dz,look:lk});
+  if(dz>.6){x.save();x.globalAlpha=dz;x.fillStyle='#7d8aa0';x.font=`800 ${Math.round(u*.22)}px "M PLUS Rounded 1c",sans-serif`;x.textAlign='left';for(let i=0;i<3;i++){const q=((t*.6+b.ph+i/3)%1);x.globalAlpha=dz*(1-q);x.font=`800 ${Math.round(u*(.14+q*.12))}px "M PLUS Rounded 1c",sans-serif`;x.fillText('z',px+u*BK*(.3+q*.25),by-u*BK*(1.05+q*.45))}x.restore()}});};
+ drawRow(1);
+ if(upA>.01)drawUpper(u);
+ drawRow(2);
+ const flyY=tier===2?upperY(W/2)-Math.max(u,U*.38)*BK*2.1:BY-U*BK*2.3;
+ if(fly){const px=sx(fly.x);x.strokeStyle='rgba(43,36,38,.18)';x.setLineDash([4,6]);x.lineWidth=2;x.beginPath();x.moveTo(px,flyY+u*.2);x.lineTo(px,rowY(px,tier)-u*BK*1.1);x.stroke();x.setLineDash([]);
   enaga(x,px,flyY+Math.sin(t*9+fly.ph)*4,u,{flap:Math.sin(t*28)*.5+.5,pink:fly.pink,tail:fly.tail,t,ph:fly.ph,tilt:fly.d*.12,dir:fly.d})}
- if(drop){const k=Math.min(1,drop.t/.3),px=sx(drop.x),py=lerp(flyY,branchY(px),k*k);enaga(x,px,py,u,{flap:k<.8?Math.sin(t*28)*.5+.5:null,pink:drop.b.pink,tail:drop.b.tail,t,ph:drop.b.ph,dir:drop.b.d||1})}
- feathers=feathers.filter(f=>(f.t+=dt)<1.4);feathers.forEach(f=>{f.vy+=6*dt;const px=sx(f.x+f.vx*f.t*.3),py=BY-U*.6+(f.vy*f.t)*U*.25;enaga(x,px,py-f.t*U*1.2,u,{flap:Math.sin(t*30)*.5+.5,t,tail:1.5,dir:f.vx<0?-1:1})});
+ if(drop){const k=Math.min(1,drop.t/.3),px=sx(drop.x),py=lerp(flyY,rowY(px,tier),k*k);enaga(x,px,py,u,{flap:k<.8?Math.sin(t*28)*.5+.5:null,pink:drop.b.pink,tail:drop.b.tail,t,ph:drop.b.ph,dir:drop.b.d||1})}
+ feathers=feathers.filter(f=>(f.t+=dt)<1.4);feathers.forEach(f=>{f.vy+=6*dt;const px=sx(f.x+f.vx*f.t*.3),py=rowY(px,tier)-U*.6+(f.vy*f.t)*U*.25;enaga(x,px,py-f.t*U*1.2,u,{flap:Math.sin(t*30)*.5+.5,t,tail:1.5,dir:f.vx<0?-1:1})});
  x.textAlign='center';
- pops=pops.filter(p=>(p.t+=dt)<1);pops.forEach(p=>{const px=sx(p.x),py=BY-U*BK*1.4-p.t*40;x.globalAlpha=1-p.t;x.font=`800 ${Math.round(U*.34)}px "M PLUS Rounded 1c",sans-serif`;x.lineWidth=5;x.strokeStyle='#fff';x.strokeText(p.s,px,py);x.fillStyle=p.c;x.fillText(p.s,px,py);x.globalAlpha=1});
+ pops=pops.filter(p=>(p.t+=dt)<1);pops.forEach(p=>{if(p.t<0)return;const px=sx(p.x),py=(p.up?flyY+U*.6:rowY(px,tier)-Math.max(u,U*.5)*BK*1.7)-Math.max(0,p.t)*40;x.globalAlpha=1-p.t;x.font=`800 ${Math.round(U*.34)}px "M PLUS Rounded 1c",sans-serif`;x.lineWidth=5;x.strokeStyle='#fff';x.strokeText(p.s,px,py);x.fillStyle=p.c;x.fillText(p.s,px,py);x.globalAlpha=1});
  x.restore();
  requestAnimationFrame(frame);
 }
 
-function start(){birds=[];fly=null;drop=null;pops=[];feathers=[];lives=3;score=0;combo=0;scale=tScale=1;wait=.5;st='play';renderLives();after();$('start').hidden=true;$('end').hidden=true}
+function start(){tier=1;upA=0;birds=[];fly=null;drop=null;pops=[];feathers=[];lives=3;score=0;combo=0;scale=tScale=1;wait=.5;st='play';renderLives();after();$('start').hidden=true;$('end').hidden=true}
 function finish(){
  const n=birds.length,nb=score>best;if(nb){best=score;try{localStorage.setItem('enaga-dango-best',best)}catch(e){}}
  $('fn').textContent=n;$('fs').textContent=score;$('fb').textContent=nb?'ベスト更新!':`ベスト ${best}`;
  // souvenir picture of the dango
  const p=$('pic'),g=p.getContext('2d');g.fillStyle='#dcebf2';g.fillRect(0,0,600,300);
  const gr=g.createLinearGradient(0,0,0,300);gr.addColorStop(0,'#c9e0ec');gr.addColorStop(1,'#efe6d8');g.fillStyle=gr;g.fillRect(0,0,600,300);
- g.strokeStyle='#6b4a33';g.lineCap='round';g.lineWidth=12;g.beginPath();g.moveTo(-10,190);g.quadraticCurveTo(300,205,610,190);g.stroke();
- if(n){const l=Math.min(...birds.map(b=>b.x)),r=Math.max(...birds.map(b=>b.x)),u=Math.min(90,540/(r-l+1));
-  [...birds].sort((a,b)=>Math.abs(b.x)-Math.abs(a.x)).forEach(b=>{const px=300+(b.x-(l+r)/2)*u;enaga(g,px,186+Math.pow((px-300)/600,2)*30,u,{pink:b.pink,tail:b.tail})})}
+ g.strokeStyle='#6b4a33';g.lineCap='round';g.lineWidth=12;
+ if(n){const two=birds.some(b=>b.tier===2),xs=birds.map(b=>b.x),l=Math.min(...xs),r=Math.max(...xs),u=Math.min(two?52:90,540/(r-l+1));
+  const by=tr=>two?(tr===2?140:250):190;
+  if(two){g.lineWidth=10;g.beginPath();g.moveTo(-10,144);g.quadraticCurveTo(300,156,610,144);g.stroke();g.lineWidth=12;g.beginPath();g.moveTo(-10,252);g.quadraticCurveTo(300,262,610,252);g.stroke()}
+  else{g.beginPath();g.moveTo(-10,190);g.quadraticCurveTo(300,205,610,190);g.stroke()}
+  [1,2].forEach(tr=>[...row(tr)].sort((a,b)=>Math.abs(b.x)-Math.abs(a.x)).forEach(b=>{const px=300+(b.x-(l+r)/2)*u;enaga(g,px,by(tr)-4+Math.pow((px-300)/600,2)*20,u,{pink:b.pink,tail:b.tail})}))}
  g.fillStyle='rgba(43,36,38,.55)';g.font='800 22px "M PLUS Rounded 1c",sans-serif';g.textAlign='right';g.fillText(`エナガ団子 ${n}羽`,586,286);
  const url=/github\.io$/.test(location.hostname)?location.href.split('#')[0]:'https://hi-yo-1414.github.io/enaga/';
  const txt=`エナガ団子、${n}羽並べました!(スコア${score})\n#エナガ団子ゲーム`;
