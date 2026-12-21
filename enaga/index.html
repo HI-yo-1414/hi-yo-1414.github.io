@@ -132,7 +132,7 @@ function enaga(g,X,Y,u,o){
  g.fillStyle='#f4f2f0';g.beginPath();g.moveTo(-u*.16,cy+u*.3);g.lineTo(u*.16,cy+u*.3);g.quadraticCurveTo(u*.14+sw,cy+u*.3+tl*.85,sw,cy+u*.3+tl);g.quadraticCurveTo(-u*.14+sw,cy+u*.3+tl*.85,-u*.16,cy+u*.3);g.fill();
  g.fillStyle='#352d2e';g.beginPath();g.moveTo(-u*.12,cy+u*.3);g.lineTo(u*.12,cy+u*.3);g.quadraticCurveTo(u*.1+sw,cy+u*.3+tl*.8,sw,cy+u*.3+tl*.93);g.quadraticCurveTo(-u*.1+sw,cy+u*.3+tl*.8,-u*.12,cy+u*.3);g.fill();
  // wings
- const wing=s=>{g.save();g.translate(s*u*.42,cy+u*.08);g.rotate(flap!=null?s*(-.15-flap*.9):s*.18);
+ const wing=s=>{g.save();g.translate(s*u*.46,cy+u*.14);g.rotate(flap!=null?s*(-.15-flap*.9):s*.18);
   const fx=flap!=null?u*.36:0,wx=flap!=null?u*.42:u*.14,wy=flap!=null?u*.16:u*.28;
   g.fillStyle='#3a3335';g.beginPath();g.ellipse(s*fx,0,wx,wy,0,0,7);g.fill();
   g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.ellipse(s*fx+s*(flap!=null?u*.05:u*.03),flap!=null?-u*.02:u*.05,wx*.55,wy*.35,0,0,7);g.fill();
@@ -142,22 +142,27 @@ function enaga(g,X,Y,u,o){
  if(flap==null){g.strokeStyle='#4a3a33';g.lineWidth=u*.035;g.lineCap='round';g.beginPath();g.moveTo(-u*.1,-u*.06);g.lineTo(-u*.12,0);g.moveTo(u*.1,-u*.06);g.lineTo(u*.12,0);g.stroke()}
  // fluffy round body
  const bgd=g.createRadialGradient(-u*.12,cy-u*.2,u*.04,0,cy+u*.05,u*.62);bgd.addColorStop(0,'#ffffff');bgd.addColorStop(.55,'#f3f1f1');bgd.addColorStop(1,'#d9d5d7');
- g.fillStyle=bgd;g.beginPath();g.ellipse(0,cy,rx,ry,0,0,7);g.fill();
- for(let k=0;k<22;k++){const a=k/22*Math.PI*2+(o.ph||0);g.beginPath();g.arc(Math.cos(a)*rx*.93,cy+Math.sin(a)*ry*.93,u*.075,0,7);g.fill()}
+ const pw=t=>Math.sqrt(Math.max(0,1-t*t))*(.37+.25*Math.pow((t+1)/2,1.3))*u,pts=[];
+ for(let k=0;k<=24;k++){const t=-1+2*k/24;pts.push([pw(t),cy+t*ry])}
+ g.fillStyle=bgd;g.beginPath();g.moveTo(0,cy-ry);pts.forEach(([w,y])=>g.lineTo(w,y));for(let k=pts.length-1;k>=0;k--)g.lineTo(-pts[k][0],pts[k][1]);g.closePath();g.fill();
+ for(let k=1;k<24;k+=2){const [w,y]=pts[k];[-1,1].forEach(s=>{g.beginPath();g.arc(s*w*.93,y,u*.07,0,7);g.fill()})}
+ g.beginPath();g.arc(0,cy-ry*.93,u*.07,0,7);g.fill();g.beginPath();g.arc(0,cy+ry*.93,u*.08,0,7);g.fill();
  // soft wine-pink flanks
- [-1,1].forEach(s=>{const fg=g.createRadialGradient(s*u*.36,cy+u*.26,0,s*u*.36,cy+u*.26,u*.2);fg.addColorStop(0,pink);fg.addColorStop(1,'rgba(201,138,153,0)');g.fillStyle=fg;g.beginPath();g.arc(s*u*.36,cy+u*.26,u*.2,0,7);g.fill()});
+ [-1,1].forEach(s=>{const fg=g.createRadialGradient(s*u*.38,cy+u*.28,0,s*u*.38,cy+u*.28,u*.2);fg.addColorStop(0,pink);fg.addColorStop(1,'rgba(201,138,153,0)');g.fillStyle=fg;g.beginPath();g.arc(s*u*.38,cy+u*.28,u*.2,0,7);g.fill()});
  g.strokeStyle='rgba(120,114,118,.1)';g.lineWidth=u*.014;g.lineCap='round';[[-.12,.12],[.1,.14],[-.02,.22]].forEach(([a,b])=>{g.beginPath();g.moveTo(a*u,cy+b*u);g.lineTo(a*u+u*.015,cy+b*u+u*.07);g.stroke()});
  const bl=g.createRadialGradient(0,cy+u*.36,0,0,cy+u*.36,u*.28);bl.addColorStop(0,'rgba(196,160,158,.5)');bl.addColorStop(1,'rgba(196,160,158,0)');g.fillStyle=bl;g.beginPath();g.arc(0,cy+u*.36,u*.28,0,7);g.fill();
  // black brow stripes (soft, rounded)
+ g.save();g.translate(0,-u*.07);
  g.fillStyle='#211c1e';
- [-1,1].forEach(s=>{g.beginPath();g.moveTo(s*u*.07,cy-u*.33);g.quadraticCurveTo(s*u*.4,cy-u*.4,s*u*.55,cy-u*.02);g.quadraticCurveTo(s*u*.36,cy-u*.17,s*u*.09,cy-u*.19);g.quadraticCurveTo(s*u*.05,cy-u*.27,s*u*.07,cy-u*.33);g.fill()});
+ [-1,1].forEach(s=>{g.beginPath();g.moveTo(s*u*.06,cy-u*.32);g.quadraticCurveTo(s*u*.36,cy-u*.38,s*u*.47,cy-u*.04);g.quadraticCurveTo(s*u*.32,cy-u*.17,s*u*.08,cy-u*.18);g.quadraticCurveTo(s*u*.04,cy-u*.26,s*u*.06,cy-u*.32);g.fill()});
  // big round eyes with yellow eyelids
- [-1,1].forEach(s=>{const ex=s*u*.155,ey=cy-u*.1;
+ [-1,1].forEach(s=>{const ex=s*u*.14,ey=cy-u*.095;
   if(blink){g.strokeStyle='#2a2426';g.lineWidth=u*.03;g.beginPath();g.arc(ex,ey-u*.01,u*.045,.2,Math.PI-.2);g.stroke()}
   else{g.fillStyle='#e9b949';g.beginPath();g.arc(ex,ey,u*.081,0,7);g.fill();g.fillStyle='#1c1718';g.beginPath();g.arc(ex,ey,u*.073,0,7);g.fill();
    g.fillStyle='#fff';g.beginPath();g.arc(ex+u*.024,ey-u*.026,u*.024,0,7);g.fill();g.beginPath();g.arc(ex-u*.022,ey+u*.024,u*.011,0,7);g.fill()}});
  // tiny beak
  g.fillStyle='#2a2426';g.beginPath();g.moveTo(-u*.028,cy-u*.035);g.quadraticCurveTo(0,cy-u*.05,u*.028,cy-u*.035);g.lineTo(0,cy+u*.005);g.closePath();g.fill();
+ g.restore();
  g.restore();
 }
 
