@@ -44,12 +44,14 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 #9c5163}
 button:focus-visible,a:focus-visible{outline:3px solid var(--bark);outline-offset:3px}
 .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
 .acts button{margin-top:0}
+#is{background:var(--bark);box-shadow:0 4px 0 #46301f;font-size:18px;padding:14px 22px}
+.by[hidden]{display:none}
 #xs{display:inline-flex;align-items:center;min-height:52px;padding:14px 24px;border-radius:999px;background:#0f1419;color:#fff;font-weight:800;font-size:18px;text-decoration:none;box-shadow:0 4px 0 #000}
 .stamp{display:block;margin-top:14px;padding:10px 14px;border-radius:14px;background:#06c755;color:#fff;text-decoration:none;line-height:1.35;box-shadow:0 3px 0 #04913e}
 .stamp b{display:block;font-size:16px}
 .stamp span{font-size:13px}
 .by{margin:10px 0 0;font-size:13px;opacity:.6}
-#pic{display:block;width:100%;border-radius:12px;margin-top:12px;background:#dcebf2}
+#pic{display:block;width:100%;height:auto;-webkit-touch-callout:default;border-radius:12px;margin-top:12px;background:#dcebf2}
 </style>
 <div class="ov" id="start">
   <div class="card">
@@ -70,8 +72,10 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--bark);outline-offse
     <div class="big"><span id="fn">0</span>羽</div>
     <div>スコア <b id="fs">0</b></div>
     <div class="best" id="fb"></div>
-    <canvas id="pic" width="600" height="300"></canvas>
-    <div class="acts"><a id="xs" href="#" target="_blank" rel="noopener">Xでシェア</a><button id="again">もう一度</button></div>
+    <img id="pic" width="1200" height="675" alt="最後に並んだエナガ団子">
+    <div class="acts"><button id="is">画像をシェア</button><a id="xs" href="#" target="_blank" rel="noopener">Xに投稿</a></div>
+    <p class="by" id="msg" role="status" hidden></p>
+    <div class="acts"><button id="again">もう一度</button></div>
     <a class="stamp" href="https://store.line.me/stickershop/author/3483073/ja" target="_blank" rel="noopener"><b>本物の野鳥写真はこちら</b><span>Hi-yoのLINEスタンプ「身近な野鳥シリーズ」</span></a>
   </div>
 </div>
@@ -446,24 +450,44 @@ function finish(){
  const n=birds.length,nb=score>best;if(nb){best=score;try{localStorage.setItem('enaga-dango-best',best)}catch(e){}}
  $('fn').textContent=n;$('fs').textContent=score;$('fb').textContent=nb?'ベスト更新!':`ベスト ${best}`;
  // souvenir picture of the dango
- const p=$('pic'),g=p.getContext('2d');
- {const sv=[W,H,D,U];W=600;H=300;D=1;U=60;g.save();paintBg(g);g.restore();
+ const p=document.createElement('canvas'),g=p.getContext('2d');p.width=1200;p.height=675;g.scale(2,2); // 16:9 share image, drawn at 600 x 337.5
+ {const sv=[W,H,D,U];W=600;H=337.5;D=2;U=60;g.save();paintBg(g);g.restore();
   const two=birds.some(b=>b.tier===2);
-  const yl=px=>(two?252:212)+Math.pow((px-300)/600,2)*20,yu=px=>144+Math.pow((px-300)/600,2)*16;
+  const yl=px=>(two?284:240)+Math.pow((px-300)/600,2)*20,yu=px=>168+Math.pow((px-300)/600,2)*16;
   if(two)limb(yu,.75,g);limb(yl,.9,g);drawTrunk(g);
   [W,H,D,U]=sv;}
- if(n){const two=birds.some(b=>b.tier===2),xs=birds.map(b=>b.x),l=Math.min(...xs),r=Math.max(...xs),u=Math.min(two?52:76,500/(r-l+1));
+ if(n){const two=birds.some(b=>b.tier===2),xs=birds.map(b=>b.x),l=Math.min(...xs),r=Math.max(...xs),u=Math.min(two?45:76,500/(r-l+1));
   const by=tr=>two?(tr===2?140:250):190;
   const MOODS=[{},{happy:1},{doze:1,tilt:.12},{look:1},{look:-1},{chirp:1,stretch:.6},{wink:1},{wink:-1},{puff:1,blink:1},{chirp:1,look:.6},{happy:1,puff:.6},{stretch:1,look:-.5}];
   const bag=[...MOODS.keys()].sort(()=>Math.random()-.5);
   [1,2].forEach(tr=>{const rw=[...row(tr)].sort((a,b)=>a.x-b.x);rw.forEach((b,i)=>b.mood=bag[(i+tr*5)%bag.length]);
-   [...rw].sort((a,b)=>Math.abs(b.x)-Math.abs(a.x)).forEach(b=>{const px=280+(b.x-(l+r)/2)*u;enaga(g,px,(tr===2?144+Math.pow((px-300)/600,2)*16:(two?252:212)+Math.pow((px-300)/600,2)*20)-2,u,Object.assign({pink:b.pink,tail:b.tail},MOODS[b.mood]))})})}
- g.font='800 22px "M PLUS Rounded 1c",sans-serif';g.textAlign='left';g.lineJoin='round';g.lineWidth=5;g.strokeStyle='rgba(30,60,110,.55)';g.strokeText(`エナガ団子 ${n}羽`,16,34);g.fillStyle='#fff';g.fillText(`エナガ団子 ${n}羽`,16,34);
+   [...rw].sort((a,b)=>Math.abs(b.x)-Math.abs(a.x)).forEach(b=>{const px=280+(b.x-(l+r)/2)*u;enaga(g,px,(tr===2?168+Math.pow((px-300)/600,2)*16:(two?284:240)+Math.pow((px-300)/600,2)*20)-2,u,Object.assign({pink:b.pink,tail:b.tail},MOODS[b.mood]))})})}
+ const cap=(t,px,x0,y0)=>{g.font=`800 ${px}px "M PLUS Rounded 1c",sans-serif`;g.textAlign='left';g.lineJoin='round';g.lineWidth=5;g.strokeStyle='rgba(30,60,110,.6)';g.strokeText(t,x0,y0);g.fillStyle='#fff';g.fillText(t,x0,y0)};
+ cap(`エナガ団子 ${n}羽`,26,16,36);cap(`スコア ${score}`,17,16,60);cap('hi-yo-1414.github.io/enaga',12,12,328);
  const url=/github\.io$/.test(location.hostname)?location.href.split('#')[0]:'https://hi-yo-1414.github.io/enaga/';
  const txt=`エナガ団子、${n}羽並べました!(スコア${score})\n#エナガ団子ゲーム`;
  $('xs').href='https://x.com/intent/tweet?text='+encodeURIComponent(txt)+'&url='+encodeURIComponent(url);
+ const data=p.toDataURL('image/png'),bin=atob(data.split(',')[1]),by8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)by8[i]=bin.charCodeAt(i);
+ $('pic').src=data;$('msg').hidden=true;
+ shot={file:new File([by8],`enaga-dango-${n}.png`,{type:'image/png'}),text:txt+'\n'+url}; // ready before the button can be tapped
  $('end').hidden=false;
 }
+// The X post link can only carry text and a URL, so the picture goes through the phone's share sheet.
+let shot=null;
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const canSend=()=>{try{return navigator.maxTouchPoints>0&&!!navigator.share&&!!navigator.canShare&&navigator.canShare({files:[new File(['a'],'a.png',{type:'image/png'})]})}catch(e){return false}};
+function say(t){$('msg').textContent=t;$('msg').hidden=false}
+async function sendPic(){
+ if(!shot)return;
+ if(canSend())try{
+  // iOS drops the picture when text is sent with it: send the picture alone (count, score and address are drawn on it)
+  await navigator.share(isIOS?{files:[shot.file]}:{files:[shot.file],text:shot.text});return;
+ }catch(e){if(e.name!=='AbortError')say('ここではシェアできません。上の画像を長押しして保存してください');return}
+ const a=document.createElement('a'),u=URL.createObjectURL(shot.file);a.href=u;a.download=shot.file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),9000);
+ say('保存されないときは、上の画像を長押し(PCは右クリック)してください');
+}
+if(!canSend())$('is').textContent='画像を保存';
+$('is').addEventListener('click',sendPic);
 
 cv.addEventListener('pointerdown',e=>{e.preventDefault();tap()});
 document.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();tap()}});
