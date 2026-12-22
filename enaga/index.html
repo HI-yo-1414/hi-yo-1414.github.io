@@ -80,7 +80,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--bark);outline-offse
 {
 const cv=document.getElementById('c'),x=cv.getContext('2d'),$=id=>document.getElementById(id);
 let W,H,D,U,BY,bg,last=0,t0=0;
-let tier=1,upA=0,st='title',birds=[],fly=null,drop=null,pops=[],feathers=[],lives=3,score=0,combo=0,scale=1,tScale=1,wait=0,shake=0,best=0;
+let cam=0,tCam=0,tier=1,upA=0,st='title',birds=[],fly=null,drop=null,pops=[],feathers=[],lives=3,score=0,combo=0,scale=1,tScale=1,wait=0,shake=0,best=0;
 const rnd=(a,b)=>a+Math.random()*(b-a),lerp=(a,b,t)=>a+(b-a)*t,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 try{best=+localStorage.getItem('enaga-dango-best')||0}catch(e){}
 
@@ -126,14 +126,18 @@ function paintBg(g){
 
 // world: bird width = 1. screen x = W/2 + wx*U*scale
 const BK=1.18; // bird drawn larger than the 1-unit spacing so neighbours sit snug
-const sx=wx=>W/2+wx*U*scale;
+const VW=()=>TX()-TW()*.5; // playable width: left edge .. trunk
+const sx=wx=>VW()/2+(wx-cam)*U*scale;
 const row=(tr=tier)=>birds.filter(b=>(b.tier||1)===tr);
 const L=(tr)=>{const a=row(tr);return a.length?Math.min(...a.map(b=>b.x))-.5:0};
 const R=(tr)=>{const a=row(tr);return a.length?Math.max(...a.map(b=>b.x))+.5:0};
 const UP=2.5; // upper branch height above the lower one, in bird units
 const upperY=px=>branchY(px)-UP*U*BK*scale-(1-upA)*H*.35;
 const rowY=(px,tr)=>tr===2?upperY(px):branchY(px);
-const halfView=()=>(W/2)/(U*scale)-.55;
+const halfView=()=>(VW()/2)/(U*scale)-.55;
+// the bird patrols just past both ends of the row, not the whole screen
+const patrol=()=>Math.min(halfView()+.9,(R()-L())/2+2.2);
+const mid=()=>row().length?(L()+R())/2:cam;
 
 function branchY(px){const s=(px-W/2)/W;return BY+s*s*H*.05}
 const TW=()=>Math.max(34,W*.11); // trunk width
@@ -360,10 +364,10 @@ function enaga(g,X,Y,u,o){
 
 function newFly(){
  const hv=halfView(),d=Math.random()<.5?1:-1;
- fly={x:-d*(hv+.8),d,ph:rnd(0,6),pink:pickPink(),tail:rnd(1.35,1.65)};
+ fly={x:cam-d*(hv+.8),d,ph:rnd(0,6),pink:pickPink(),tail:rnd(1.35,1.65)};
 }
 const pickPink=()=>['#c99ea7','#c296a0','#cda5ad','#bd919b'][Math.floor(Math.random()*4)];
-function speed(){const hv=halfView();return (hv*2)/Math.max(.95,2.3-birds.length*.07)}
+function speed(){return Math.min(8,2.1+birds.length*.28)} // bird widths per second, independent of zoom
 
 function tap(){
  if(st!=='play'||!fly||drop)return;
@@ -371,11 +375,11 @@ function tap(){
 }
 function land(){
  const b=drop.b,wx=drop.x;drop=null;
- if(!row().length){birds.push({x:wx,tier,pink:b.pink,tail:b.tail,ph:b.ph,sq:1,bl:rnd(1,4)});score+=1;combo=0;pop(wx,'とまった!','#6b4a33');after();return}
+ if(!row().length){const hv=halfView(),fx=cl(wx,cam-hv,cam+hv);birds.push({x:fx,from:wx,mv:0,tier,pink:b.pink,tail:b.tail,ph:b.ph,sq:1,bl:rnd(1,4)});score+=1;combo=0;pop(fx,'とまった!','#6b4a33');after();return}
  const l=L(),r=R();
  if(wx>l+.15&&wx<r-.15){miss(wx,'満員!');return}
  const dl=Math.abs(wx-(l-.5)),dr=Math.abs(wx-(r+.5)),side=dl<dr?-1:1,d=Math.min(dl,dr),snug=side<0?l-.5:r+.5;
- if(d>.45){miss(wx,'離れすぎ…');return}
+ if(d>.45){miss(wx,wx>l-.1&&wx<r+.1?'満員!':'離れすぎ…');return}
  const perfect=d<=.16;
  birds.push({x:snug,tier,from:wx,mv:0,pink:b.pink,tail:b.tail,ph:b.ph,sq:1,bl:rnd(1,4)});
  row().forEach(o=>{if(Math.abs(o.x-snug)<1.6)o.sq=Math.max(o.sq,.7)});
@@ -388,21 +392,25 @@ function miss(wx,txt){
  renderLives();if(lives<=0){st='over';setTimeout(finish,900)}else after();
 }
 function after(){$('cnt').textContent=birds.length;$('sc').textContent=score;wait=.4;
- const need=tr=>(W*.86)/((R(tr)-L(tr)+2.4)*U);
+ const fit=w=>(VW()*.95)/((w+2.4)*U),need=tr=>fit(R(tr)-L(tr));
  // lower branch is as wide as the screen can show -> pull back further and open the upper branch
- if(tier===1&&row(1).length>=2&&need(1)<=.4){tier=2;wait=1.3;pops.push({x:0,t:-.3,s:'上の枝へ!',c:'#3f7a3a',up:1})}
+ if(tier===1&&row(1).length>=2&&need(1)<=.4){tier=2;wait=1.3;pops.push({x:(L(1)+R(1))/2,t:-.3,s:'上の枝へ!',c:'#3f7a3a',up:1})}
+ const xs=birds.map(b=>b.x),l=xs.length?Math.min(...xs)-.5:0,r=xs.length?Math.max(...xs)+.5:0;
  if(tier===1)tScale=cl(need(1),.38,1);
- else tScale=cl(Math.min(need(1),row(2).length?need(2):1,(BY-H*.1)/((UP+2.6)*U*BK)),.24,.38);
+ else tScale=cl(Math.min(fit(r-l),(BY-H*.1)/((UP+2.6)*U*BK)),.24,.38);
+ // camera: centre everything, but always keep the row being built (plus a free seat each side) in view
+ tCam=(l+r)/2;
+ if(row().length){const h=(VW()/2)/(U*tScale)-1.1,lo=R()-h,hi=L()+h;tCam=lo<=hi?cl(tCam,lo,hi):(L()+R())/2}
 }
 function pop(wx,s,c){pops.push({x:wx,t:0,s,c})}
 function renderLives(){$('lv').textContent='●'.repeat(Math.max(0,lives))+'○'.repeat(3-Math.max(0,lives))}
 
 function frame(n){
  const dt=Math.min((n-last)/1000,.05);last=n;const t=(n-t0)/1000;
- scale=lerp(scale,tScale,Math.min(1,dt*4));upA=lerp(upA,tier===2?1:0,Math.min(1,dt*2.5));
+ scale=lerp(scale,tScale,Math.min(1,dt*4));cam=lerp(cam,tCam,Math.min(1,dt*4));upA=lerp(upA,tier===2?1:0,Math.min(1,dt*2.5));
  if(st==='play'){
   if(!fly&&!drop){wait-=dt;if(wait<=0)newFly()}
-  if(fly){const hv=halfView();fly.x+=fly.d*speed()*dt;if(fly.x>hv+.9&&fly.d>0||fly.x<-hv-.9&&fly.d<0)fly.d*=-1}
+  if(fly){const o=fly.x-mid(),pr=patrol();fly.x+=fly.d*speed()*(Math.abs(o)>pr+.1?2.5:1)*dt;if(o>pr&&fly.d>0||o<-pr&&fly.d<0)fly.d*=-1}
   if(drop){drop.t+=dt;if(drop.t>=.3)land()}
  }
  birds.forEach(b=>{if(b.idle==null)b.idle=rnd(1,4);
@@ -415,7 +423,7 @@ function frame(n){
  x.save();x.translate(ox,0);
  drawBranch();drawTrunk();
  const u=U*scale;
- const drawRow=tr=>{[...row(tr)].sort((a,b)=>Math.abs(b.x)-Math.abs(a.x)).forEach(b=>{const bx=b.from!=null?lerp(b.from,b.x,1-Math.pow(1-b.mv,3)):b.x,px=sx(bx);
+ const drawRow=tr=>{[...row(tr)].sort((a,b)=>Math.abs(b.x-cam)-Math.abs(a.x-cam)).forEach(b=>{const bx=b.from!=null?lerp(b.from,b.x,1-Math.pow(1-b.mv,3)):b.x,px=sx(bx);
   const a=b.act,p=a?a.t/a.d:0,env=a?Math.min(1,p/.18,(1-p)/.18):0,str=a&&a.k==='stretch'?Math.sin(Math.PI*p):0,dz=a&&a.k==='doze'?env:0,lk=a&&a.k==='look'?a.dir*env*(p<.5?1:-1):0,by=rowY(px,tr);
   enaga(x,px,by,u,{sq:Math.sin(b.sq*Math.PI)*.8,blink:b.bl<0,pink:b.pink,tail:b.tail,t,ph:b.ph,tilt:Math.sin(t*1.1+b.ph)*.06+dz*(.08+Math.sin(t*1.6+b.ph)*.07),puff:Math.max(0,Math.sin(t*.7+b.ph*1.7))**8+dz*.6,stretch:str,doze:dz,look:lk});
   if(dz>.6){x.save();x.globalAlpha=dz;x.fillStyle='#7d8aa0';x.font=`800 ${Math.round(u*.22)}px "M PLUS Rounded 1c",sans-serif`;x.textAlign='left';for(let i=0;i<3;i++){const q=((t*.6+b.ph+i/3)%1);x.globalAlpha=dz*(1-q);x.font=`800 ${Math.round(u*(.14+q*.12))}px "M PLUS Rounded 1c",sans-serif`;x.fillText('z',px+u*BK*(.3+q*.25),by-u*BK*(1.05+q*.45))}x.restore()}});};
@@ -433,7 +441,7 @@ function frame(n){
  requestAnimationFrame(frame);
 }
 
-function start(){tier=1;upA=0;birds=[];fly=null;drop=null;pops=[];feathers=[];lives=3;score=0;combo=0;scale=tScale=1;wait=.5;st='play';renderLives();after();$('start').hidden=true;$('end').hidden=true}
+function start(){cam=tCam=0;tier=1;upA=0;birds=[];fly=null;drop=null;pops=[];feathers=[];lives=3;score=0;combo=0;scale=tScale=1;wait=.5;st='play';renderLives();after();$('start').hidden=true;$('end').hidden=true}
 function finish(){
  const n=birds.length,nb=score>best;if(nb){best=score;try{localStorage.setItem('enaga-dango-best',best)}catch(e){}}
  $('fn').textContent=n;$('fs').textContent=score;$('fb').textContent=nb?'ベスト更新!':`ベスト ${best}`;
