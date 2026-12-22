@@ -372,7 +372,7 @@ function land(){
  const l=L(),r=R();
  if(wx>l+.15&&wx<r-.15){miss(wx,'満員!');return}
  const dl=Math.abs(wx-(l-.5)),dr=Math.abs(wx-(r+.5)),side=dl<dr?-1:1,d=Math.min(dl,dr),snug=side<0?l-.5:r+.5;
- if(d>.62){miss(wx,'離れすぎ…');return}
+ if(d>.45){miss(wx,'離れすぎ…');return}
  const perfect=d<=.16;
  birds.push({x:snug,tier,from:wx,mv:0,pink:b.pink,tail:b.tail,ph:b.ph,sq:1,bl:rnd(1,4)});
  row().forEach(o=>{if(Math.abs(o.x-snug)<1.6)o.sq=Math.max(o.sq,.7)});
